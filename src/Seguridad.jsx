@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import * as XLSX from 'xlsx'
 import AccesoAlumnos from './AccesoAlumnos'
 import AsistenciaGeneracion from './AsistenciaGeneracion'
 import {
@@ -366,6 +367,34 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
 
   const hayFiltrosV = filtroDesdeV || filtroHastaV || filtroSolicitante || filtroDestino || filtroAlumno || filtroEstado
   const ordenesVPaginadas = ordenesVFiltradas.slice((pageV - 1) * ROWS_PER_PAGE, pageV * ROWS_PER_PAGE)
+
+  function exportarVehiculosExcel() {
+    const rows = ordenesVFiltradas.map(o => {
+      const kmIda = o.KmInicial != null ? Number(o.KmInicial) : null
+      const kmVuelta = o.KmFinal != null ? Number(o.KmFinal) : null
+      const kmTotal = kmIda != null && kmVuelta != null ? kmVuelta - kmIda : null
+      const alumnos = Array.isArray(o.Alumnos) ? o.Alumnos.map(a => a.Nombre || a.Matricula).join(', ') : ''
+      return {
+        'Folio': o.Folio || '',
+        'Solicitante': o.Solicitante || '',
+        'Vehículo': o.VehiculoNombre || '',
+        'Destino': o.Destino || '',
+        'Alumnos': alumnos,
+        'Fecha salida est.': o.FechaSalidaEstimada ? `${fmtDate(o.FechaSalidaEstimada)} ${o.HoraSalidaEstimada || ''}`.trim() : '',
+        'Estado': ESTADOS_VEHICULO[o.Estado]?.label || o.Estado || '',
+        'Km Ida': kmIda,
+        'Km Vuelta': kmVuelta,
+        'Total Km': kmTotal,
+      }
+    })
+    const ws = XLSX.utils.json_to_sheet(rows)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Vehículos')
+    const rango = filtroDesdeV || filtroHastaV
+      ? `_${filtroDesdeV || 'inicio'}_a_${filtroHastaV || 'fin'}`
+      : ''
+    XLSX.writeFile(wb, `Vehiculos${rango}.xlsx`)
+  }
 
   useEffect(() => { setPageV(1) }, [filtroEstado, filtroDesdeV, filtroHastaV, filtroSolicitante, filtroDestino, filtroAlumno])
 
@@ -1186,6 +1215,8 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
                 )}
                 <button className="ghost-button" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
                   onClick={() => loadOrdenesV()}>↻ Actualizar</button>
+                <button className="ghost-button" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                  onClick={exportarVehiculosExcel} disabled={ordenesVFiltradas.length === 0}>↓ Exportar Excel</button>
               </div>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px', alignItems: 'center' }}>
