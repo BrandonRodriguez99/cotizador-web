@@ -325,11 +325,11 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
     try {
       const params = {}
       if (filtroEstado) params.estado = filtroEstado
-      if (!esEncargado && !esAdmin && !esSeguridad && !esJefeSeg) params.mine = '1'
+      if (!esEncargado && !esAdmin && !esSeguridad && !esJefeSeg && !esSoloLectura) params.mine = '1'
       setOrdenesV(await getOrdenesVehiculo(params))
     } catch (e) { setErrorOV(e.message) }
     finally { setLoadingOV(false) }
-  }, [filtroEstado, esEncargado, esAdmin, esSeguridad, esJefeSeg])
+  }, [filtroEstado, esEncargado, esAdmin, esSeguridad, esJefeSeg, esSoloLectura])
 
   useEffect(() => {
     if (tab === 'vehiculos') {
@@ -1178,7 +1178,7 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <h2 style={{ margin: 0 }}>
-                {esEncargado || esAdmin || esJefeSeg ? 'Solicitudes de Vehículo' : esSeguridad ? 'Control de Salidas' : 'Mis Solicitudes'}
+                {esEncargado || esAdmin || esJefeSeg || esSoloLectura ? 'Solicitudes de Vehículo' : esSeguridad ? 'Control de Salidas' : 'Mis Solicitudes'}
               </h2>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {!esSeguridad && !esSoloLectura && (
