@@ -4,7 +4,7 @@ import { getPermisos, updatePermisosRol } from './api'
 const ROLES_DEFAULT = [
   'admin', 'autorizador1', 'autorizador2', 'empleado',
   'jefe_mantenimiento', 'mantenimiento', 'seguridad', 'encargado_vehiculos',
-  'academia', 'capacitacion', 'mentor_lider',
+  'academia', 'capacitacion', 'mentor_lider', 'academia_formacion',
 ]
 
 const ROL_LABELS = {
@@ -19,6 +19,7 @@ const ROL_LABELS = {
   academia: 'Academia',
   capacitacion: 'Capacitación',
   mentor_lider: 'Mentor Líder',
+  academia_formacion: 'Academia + Formación',
 }
 
 const SECCIONES = [

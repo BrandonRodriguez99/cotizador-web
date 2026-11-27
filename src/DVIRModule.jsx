@@ -57,7 +57,7 @@ function Badge({ value }) {
 }
 
 // ── Panel lateral de detalle ──────────────────────────────────────────────────
-function DVIRDetallePanel({ id, onClose, onResolucionCambiada }) {
+function DVIRDetallePanel({ id, onClose, onResolucionCambiada, readOnly }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [fotoAmpliada, setFotoAmpliada] = useState(null)
@@ -262,7 +262,7 @@ function DVIRDetallePanel({ id, onClose, onResolucionCambiada }) {
                                 {/* Dropdown de resolución */}
                                 <select
                                   value={resuelto ? '1' : '0'}
-                                  disabled={resolviendo === p.DVIRPuntoId}
+                                  disabled={readOnly || resolviendo === p.DVIRPuntoId}
                                   onChange={e => handleResolucion(p.DVIRPuntoId, e.target.value === '1')}
                                   style={{
                                     fontSize: '12px', fontWeight: 600, padding: '4px 8px', borderRadius: '6px', cursor: 'pointer',
@@ -401,6 +401,7 @@ function VehiculosModal({ onClose }) {
 // ── Módulo principal ──────────────────────────────────────────────────────────
 export default function DVIRModule({ usuario }) {
   const isAdmin = usuario?.rol === 'admin'
+  const esSoloLectura = usuario?.rol === 'academia_formacion'
   const [inspecciones, setInspecciones] = useState([])
   const [loading, setLoading]     = useState(true)
   const [vehiculos, setVehiculos]  = useState([])
@@ -568,6 +569,7 @@ export default function DVIRModule({ usuario }) {
           id={detalleId}
           onClose={() => setDetalleId(null)}
           onResolucionCambiada={cargar}
+          readOnly={esSoloLectura}
         />
       )}
       {verVehiculos && <VehiculosModal onClose={() => setVerVehiculos(false)} />}

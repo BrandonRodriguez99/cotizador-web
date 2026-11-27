@@ -86,6 +86,7 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
   const esSeguridad = rol === 'seguridad'
   const esEncargado = rol === 'encargado_vehiculos' || rol === 'mentor_lider'
   const esJefeSeg  = rol === 'jefe_seguridad'
+  const esSoloLectura = rol === 'academia_formacion'
 
   const tabs = []
   if (!soloVehiculos && (esAdmin || esSeguridad || esJefeSeg)) {
@@ -1180,7 +1181,7 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
                 {esEncargado || esAdmin || esJefeSeg ? 'Solicitudes de Vehículo' : esSeguridad ? 'Control de Salidas' : 'Mis Solicitudes'}
               </h2>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {!esSeguridad && (
+                {!esSeguridad && !esSoloLectura && (
                   <button className="primary-button" onClick={() => setNuevaOrdenV(true)}>+ Nueva solicitud</button>
                 )}
                 <button className="ghost-button" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
@@ -1271,21 +1272,21 @@ export default function Seguridad({ usuario, soloVehiculos = false, activeTab })
                         </td>
                         <td onClick={e => e.stopPropagation()}>
                           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                            {(esEncargado || esAdmin) && o.Estado === 'pendiente' && (<>
+                            {!esSoloLectura && (esEncargado || esAdmin) && o.Estado === 'pendiente' && (<>
                               <button className="primary-button" style={{ padding: '3px 8px', fontSize: '12px', background: '#16a34a', borderColor: '#16a34a' }}
                                 onClick={() => autorizar(o.OrdenVehiculoId)}>Autorizar</button>
                               <button className="ghost-button" style={{ padding: '3px 8px', fontSize: '12px', color: '#dc2626', borderColor: '#fca5a5' }}
                                 onClick={() => { setRechazarModal(o.OrdenVehiculoId); setMotivoRechazo('') }}>Rechazar</button>
                             </>)}
-                            {(esSeguridad || esAdmin || esJefeSeg) && o.Estado === 'autorizada' && (
+                            {!esSoloLectura && (esSeguridad || esAdmin || esJefeSeg) && o.Estado === 'autorizada' && (
                               <button className="primary-button" style={{ padding: '3px 8px', fontSize: '12px' }}
                                 onClick={() => { setSalidaModal(o.OrdenVehiculoId); setKmForm('') }}>Registrar salida</button>
                             )}
-                            {(esSeguridad || esAdmin || esJefeSeg) && o.Estado === 'en_curso' && (
+                            {!esSoloLectura && (esSeguridad || esAdmin || esJefeSeg) && o.Estado === 'en_curso' && (
                               <button className="primary-button" style={{ padding: '3px 8px', fontSize: '12px', background: '#16a34a', borderColor: '#16a34a' }}
                                 onClick={() => { setLlegadaModal(o.OrdenVehiculoId); setKmForm(''); setObsForm('') }}>Registrar llegada</button>
                             )}
-                            {(esAdmin || esJefeSeg) && (o.Estado === 'pendiente' || o.Estado === 'rechazada') && (
+                            {!esSoloLectura && (esAdmin || esJefeSeg) && (o.Estado === 'pendiente' || o.Estado === 'rechazada') && (
                               <button className="ghost-button" style={{ padding: '3px 8px', fontSize: '12px', color: '#dc2626', borderColor: '#fca5a5' }}
                                 onClick={() => eliminarOrdenV(o.OrdenVehiculoId)}>Eliminar</button>
                             )}

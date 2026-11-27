@@ -405,6 +405,7 @@ function NuevoRegistroPanel({ precios, usuario, onClose, onCreado }) {
 
 export default function ControlDieselModule({ usuario }) {
   const isAdmin = usuario?.rol === 'admin' || usuario?.rol === 'encargado_vehiculos'
+  const esSoloLectura = usuario?.rol === 'academia_formacion'
 
   const [cargas, setCargas]         = useState([])
   const [loading, setLoading]       = useState(true)
@@ -535,7 +536,7 @@ export default function ControlDieselModule({ usuario }) {
                   <span>UREA: <strong style={{ color: '#16a34a' }}>${fmt(precios.urea)}/L</strong></span>
                 </span>
               )}
-              {isAdmin && (
+              {isAdmin && !esSoloLectura && (
                 <button className="ghost-button" style={{ fontSize: '12px', padding: '5px 12px' }}
                   onClick={() => setShowPrecio(true)}>
                   ⚙ Actualizar precios
@@ -549,10 +550,12 @@ export default function ControlDieselModule({ usuario }) {
                 onClick={exportarCSV}>
                 ↓ Exportar CSV
               </button>
-              <button className="primary-button" style={{ fontSize: '12px', padding: '5px 14px' }}
-                onClick={() => setShowNuevo(true)}>
-                + Nuevo registro
-              </button>
+              {!esSoloLectura && (
+                <button className="primary-button" style={{ fontSize: '12px', padding: '5px 14px' }}
+                  onClick={() => setShowNuevo(true)}>
+                  + Nuevo registro
+                </button>
+              )}
             </div>
           </div>
         </div>
