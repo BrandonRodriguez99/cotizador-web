@@ -211,7 +211,7 @@ function SummaryCards({ alumnos }) {
       <div style={{ ...darkCard, borderTopColor: '#a78bfa' }}>
         <div style={{ ...darkLabel, color: '#a78bfa' }} title="Nuevo ingreso (primeros 7 días)">Nuevo ingreso</div>
         <div style={{ ...darkNum, color: '#e2e8f0' }}>{nuevoIngreso}</div>
-        <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Primeros 7 días</div>
+        <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Primeros 7 días</div>
       </div>
       <div style={{ ...darkCard, borderTopColor: '#3b82f6' }}>
         <div style={{ ...darkLabel, color: '#94a3b8' }} title="Conduciendo / Meta cumplida">Conduciendo / Meta cumplida</div>
@@ -232,7 +232,7 @@ function SummaryCards({ alumnos }) {
       <div style={{ ...darkCard, borderTopColor: '#60a5fa' }}>
         <div style={{ ...darkLabel, color: '#94a3b8' }} title="Cumplimiento de registro">Cumplimiento de registro</div>
         <div style={{ ...darkNum, color: '#e2e8f0' }}>{pctCumplimiento}%</div>
-        <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{totalDiasConducidos.toLocaleString('es-MX')} de {totalDiasPosibles.toLocaleString('es-MX')} días</div>
+        <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>{totalDiasConducidos.toLocaleString('es-MX')} de {totalDiasPosibles.toLocaleString('es-MX')} días</div>
       </div>
     </div>
     </div>
