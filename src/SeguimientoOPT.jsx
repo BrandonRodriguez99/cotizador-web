@@ -73,9 +73,12 @@ function semaforoColor(pct) {
 
 function estadoConduccion(al) {
   const now = Date.now()
+  const diasDesdeEgreso = al.fechaEgreso ? Math.max(0, Math.floor((now - new Date(al.fechaEgreso)) / 86400000)) : null
   if (!al.ultimaFechaConduccion) {
-    const diasOPT = al.fechaEgreso ? Math.max(0, Math.floor((now - new Date(al.fechaEgreso)) / 86400000)) : null
-    const dias = diasOPT != null ? Math.max(0, diasOPT - 7) : null
+    if (diasDesdeEgreso != null && diasDesdeEgreso <= 7) {
+      return { orden: -1, label: 'Nuevo ingreso', dias: null, sub: 'Primeros 7 días', bg: '#f5f3ff', color: '#7c3aed' }
+    }
+    const dias = diasDesdeEgreso != null ? Math.max(0, diasDesdeEgreso - 7) : null
     return { orden: 3, label: 'Nunca ha conducido', dias, sub: 'sin registros', bg: '#fef2f2', color: '#dc2626' }
   }
   const dias = Math.max(0, Math.floor((now - new Date(al.ultimaFechaConduccion)) / 86400000))
