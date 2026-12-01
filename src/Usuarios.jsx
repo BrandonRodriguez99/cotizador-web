@@ -60,7 +60,7 @@ export default function Usuarios({ token }) {
 
   function openEdit(user) {
     setEditingUser(user)
-    setForm({ nombre: user.Nombre, rol: user.Rol, activo: Boolean(user.Activo) })
+    setForm({ nombre: user.Nombre, rol: user.Rol, activo: Boolean(user.Activo), correo: user.Correo || '' })
     setFormError('')
     setSuccess('')
     setModalOpen(true)
@@ -76,6 +76,7 @@ export default function Usuarios({ token }) {
           nombre: form.nombre,
           rol: form.rol,
           activo: form.activo !== false,
+          correo: form.correo,
         })
         setSuccess(`Usuario "${form.nombre}" actualizado.`)
       } else {
@@ -196,19 +197,17 @@ export default function Usuarios({ token }) {
             <div className="modal-body">
               {formError && <p className="login-error" style={{ marginBottom: '16px' }}>{formError}</p>}
               <form onSubmit={handleSave} className="login-form">
-                {!editingUser && (
-                  <div className="form-field">
-                    <label>Correo electrónico</label>
-                    <input
-                      type="email"
-                      value={form.correo}
-                      onChange={e => setForm(f => ({ ...f, correo: e.target.value }))}
-                      placeholder="empleado@empresa.com"
-                      required
-                      autoFocus
-                    />
-                  </div>
-                )}
+                <div className="form-field">
+                  <label>Correo electrónico</label>
+                  <input
+                    type="email"
+                    value={form.correo}
+                    onChange={e => setForm(f => ({ ...f, correo: e.target.value }))}
+                    placeholder="empleado@empresa.com"
+                    required
+                    autoFocus={!editingUser}
+                  />
+                </div>
                 <div className="form-field">
                   <label>Nombre completo</label>
                   <input
