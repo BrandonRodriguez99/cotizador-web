@@ -240,15 +240,17 @@ function RegistroElementos({ proyectoId, areas, onBack, onDone }) {
     if (!file) return
     setUploading(true)
     try {
-      const reader = new FileReader()
-      reader.onload = async () => {
-        const { url } = await uploadFoto5S(reader.result)
-        setForm(f => ({ ...f, foto: url }))
-        setUploading(false)
-      }
-      reader.readAsDataURL(file)
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(new Error('Error leyendo archivo'))
+        reader.readAsDataURL(file)
+      })
+      const { url } = await uploadFoto5S(base64)
+      setForm(f => ({ ...f, foto: url }))
     } catch (err) {
       alert('Error subiendo foto: ' + err.message)
+    } finally {
       setUploading(false)
     }
   }
