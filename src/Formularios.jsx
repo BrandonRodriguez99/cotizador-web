@@ -1350,11 +1350,17 @@ export default function Formularios({ usuario }) {
                       </select>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span style={{ fontSize: 11, color: '#64748b' }}>Sem.</span>
-                        <input type="number" min="1" value={c.semanaInicio || c.SemanaInicio || ''} onChange={e => {
+                        <select value={c.semanaInicio ?? c.SemanaInicio ?? ''} onChange={e => {
                           const cal = [...(editPortal.calendario || [])]
-                          cal[ci] = { ...cal[ci], semanaInicio: Number(e.target.value) }
+                          cal[ci] = { ...cal[ci], semanaInicio: e.target.value === '0' ? 0 : Number(e.target.value) }
                           setEditPortal(p => ({ ...p, calendario: cal }))
-                        }} style={{ width: 50, border: '1px solid #e2e8f0', borderRadius: 5, padding: '5px 6px', fontSize: 12, textAlign: 'center' }} />
+                        }} style={{ width: 90, border: '1px solid #e2e8f0', borderRadius: 5, padding: '5px 6px', fontSize: 12 }}>
+                          <option value="">—</option>
+                          <option value="0">Cualquier</option>
+                          {Array.from({ length: 52 }, (_, i) => i + 1).map(w => (
+                            <option key={w} value={w}>{w}</option>
+                          ))}
+                        </select>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span style={{ fontSize: 11, color: '#64748b' }}>Días</span>
