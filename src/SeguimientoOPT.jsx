@@ -210,7 +210,7 @@ function SummaryCards({ alumnos }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
       <div style={{ ...darkCard, borderTopColor: '#a78bfa' }}>
         <div style={{ ...darkLabel, color: '#a78bfa' }} title="Nuevo ingreso (primeros 7 días)">Nuevo ingreso</div>
-        <div style={{ ...darkNum, color: '#a78bfa' }}>{nuevoIngreso}</div>
+        <div style={{ ...darkNum, color: '#e2e8f0' }}>{nuevoIngreso}</div>
         <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Primeros 7 días</div>
       </div>
       <div style={{ ...darkCard, borderTopColor: '#3b82f6' }}>
@@ -219,15 +219,15 @@ function SummaryCards({ alumnos }) {
       </div>
       <div style={{ ...darkCard, borderTopColor: '#fbbf24' }}>
         <div style={{ ...darkLabel, color: '#fbbf24' }} title="3 a 6 días sin conducir">3 a 6 días sin conducir</div>
-        <div style={{ ...darkNum, color: '#fbbf24' }}>{dias3a6}</div>
+        <div style={{ ...darkNum, color: '#e2e8f0' }}>{dias3a6}</div>
       </div>
       <div style={{ ...darkCard, borderTopColor: '#fb923c' }}>
         <div style={{ ...darkLabel, color: '#fb923c' }} title="7+ días sin conducir">7+ días sin conducir</div>
-        <div style={{ ...darkNum, color: '#fb923c' }}>{dias7plus}</div>
+        <div style={{ ...darkNum, color: '#e2e8f0' }}>{dias7plus}</div>
       </div>
       <div style={{ ...darkCard, borderTopColor: '#f87171' }}>
         <div style={{ ...darkLabel, color: '#f87171' }} title="Nunca han conducido">Nunca han conducido</div>
-        <div style={{ ...darkNum, color: '#f87171' }}>{nuncaConducido}</div>
+        <div style={{ ...darkNum, color: '#e2e8f0' }}>{nuncaConducido}</div>
       </div>
       <div style={{ ...darkCard, borderTopColor: '#60a5fa' }}>
         <div style={{ ...darkLabel, color: '#94a3b8' }} title="Cumplimiento de registro">Cumplimiento de registro</div>
