@@ -1350,7 +1350,7 @@ export default function Formularios({ usuario }) {
                       </select>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span style={{ fontSize: 11, color: '#64748b' }}>Sem.</span>
-                        <select value={c.semanaInicio ?? c.SemanaInicio ?? ''} onChange={e => {
+                        <select value={String(c.semanaInicio ?? c.SemanaInicio ?? '')} onChange={e => {
                           const cal = [...(editPortal.calendario || [])]
                           cal[ci] = { ...cal[ci], semanaInicio: e.target.value === '0' ? 0 : Number(e.target.value) }
                           setEditPortal(p => ({ ...p, calendario: cal }))
