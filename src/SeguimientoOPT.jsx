@@ -138,9 +138,13 @@ function SummaryCards({ alumnos }) {
   const promedioEvals = conEvals.length ? Math.round(conEvals.reduce((s, a) => s + a.promedioEvals, 0) / conEvals.length) : null
 
   const now = new Date()
-  let conduciendo = 0, dias3a6 = 0, dias7plus = 0, nuncaConducido = 0
+  let nuevoIngreso = 0, conduciendo = 0, dias3a6 = 0, dias7plus = 0, nuncaConducido = 0
   let totalDiasConducidos = 0, totalDiasPosibles = 0
   for (const a of alumnos) {
+    const diasDesdeEgreso = a.fechaEgreso ? Math.max(0, Math.floor((now - new Date(a.fechaEgreso)) / (1000 * 60 * 60 * 24))) : null
+    if (diasDesdeEgreso != null && diasDesdeEgreso <= 7) {
+      nuevoIngreso++
+    }
     if (!a.ultimaFechaConduccion) {
       nuncaConducido++
     } else {
@@ -151,8 +155,7 @@ function SummaryCards({ alumnos }) {
     }
     totalDiasConducidos += (a.diasConducidos || 0)
     if (a.fechaEgreso) {
-      const egreso = new Date(a.fechaEgreso)
-      const diasDesde = Math.max(0, Math.floor((now - egreso) / (1000 * 60 * 60 * 24)))
+      const diasDesde = diasDesdeEgreso
       totalDiasPosibles += diasDesde
     }
   }
@@ -201,7 +204,12 @@ function SummaryCards({ alumnos }) {
       </div>
     </div>
     {/* Fila 2: estado de conducción */}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
+      <div style={{ ...darkCard, borderTopColor: '#a78bfa' }}>
+        <div style={{ ...darkLabel, color: '#a78bfa' }} title="Nuevo ingreso (primeros 7 días)">Nuevo ingreso</div>
+        <div style={{ ...darkNum, color: '#a78bfa' }}>{nuevoIngreso}</div>
+        <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Primeros 7 días</div>
+      </div>
       <div style={{ ...darkCard, borderTopColor: '#3b82f6' }}>
         <div style={{ ...darkLabel, color: '#94a3b8' }} title="Conduciendo / Meta cumplida">Conduciendo / Meta cumplida</div>
         <div style={{ ...darkNum, color: '#e2e8f0' }}>{conduciendo}</div>
