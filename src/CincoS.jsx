@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import {
   getCincoSProyectos, getCincoSProyecto, createCincoSProyecto, updateCincoSProyecto, toggleCincoSProyecto, deleteCincoSProyecto,
   getCincoSAreas, getCincoSElementos, createCincoSElemento, updateCincoSElemento, deleteCincoSElemento,
-  getCincoSAcciones, updateCincoSAccion, getCincoSDashboard, uploadFoto5S, getCincoSUsuarios,
+  getCincoSAcciones, updateCincoSAccion, getCincoSDashboard, getCincoSRanking, uploadFoto5S, getCincoSUsuarios,
   getCincoSNotificaciones, marcarNotificacionLeida, marcarTodasNotificacionesLeidas
 } from './api'
 
@@ -669,45 +669,6 @@ function AccionesChampion({ proyectoId, areas, onBack }) {
         </div>
       )}
 
-      {/* Ranking de Sponsors (top 3 global) */}
-      {dashboard?.ranking?.length > 0 && (() => {
-        const ranking = dashboard.ranking.map(r => ({
-          name: r.Champion || 'Sin Sponsor',
-          total: r.total || 0,
-          done: r.done || 0,
-          pct: r.total ? Math.round(r.done / r.total * 100) : 0,
-        }))
-        const medals = ['🥇', '🥈', '🥉']
-        const pctColor = p => p >= 75 ? '#16a34a' : p >= 40 ? '#d97706' : '#dc2626'
-        return (
-          <div style={{ marginBottom: 20 }}>
-            <h4 style={{ margin: '0 0 10px', fontSize: 14 }}>🏆 Ranking de Sponsors</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {ranking.map((s, i) => (
-                <div key={s.name} style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  padding: '10px 16px', borderRadius: 10,
-                  background: i === 0 ? '#fefce8' : '#f8fafc',
-                  border: `1px solid ${i === 0 ? '#fde047' : '#e2e8f0'}`,
-                }}>
-                  <span style={{ fontSize: 22, minWidth: 32, textAlign: 'center' }}>{medals[i] || `#${i + 1}`}</span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{s.name}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>{s.done}/{s.total} acciones completadas</div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ width: 80, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                      <div style={{ width: `${s.pct}%`, height: '100%', background: pctColor(s.pct), transition: 'width .3s' }} />
-                    </div>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: pctColor(s.pct), minWidth: 40, textAlign: 'right' }}>{s.pct}%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      })()}
-
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: '2px solid #e2e8f0' }}>
         {tabs.map(t => (
@@ -1077,6 +1038,62 @@ function NotificacionesBell() {
   )
 }
 
+// ─── Ranking de Sponsors ────────────────────────────────────────────────────
+function RankingSponsors({ proyectoId, onBack }) {
+  const [ranking, setRanking] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    getCincoSRanking(proyectoId)
+      .then(data => setRanking(data))
+      .catch(e => console.error(e))
+      .finally(() => setLoading(false))
+  }, [proyectoId])
+
+  const medals = ['🥇', '🥈', '🥉']
+  const pctColor = p => p >= 75 ? '#16a34a' : p >= 40 ? '#d97706' : '#dc2626'
+
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
+        <button onClick={onBack} style={{ ...btnSmall, background: '#f1f5f9' }}>← Atrás</button>
+        <h3 style={{ margin: 0, fontSize: 16 }}>🏆 Ranking de Sponsors</h3>
+      </div>
+      {loading ? <div style={{ padding: 20, color: '#6b7280' }}>Cargando ranking...</div> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {ranking.map((r, i) => {
+            const pct = r.total ? Math.round(r.done / r.total * 100) : 0
+            return (
+              <div key={r.ChampionId || i} style={{
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: '14px 18px', borderRadius: 12,
+                background: i === 0 ? '#fefce8' : '#f8fafc',
+                border: `1px solid ${i === 0 ? '#fde047' : '#e2e8f0'}`,
+              }}>
+                <span style={{ fontSize: 26, minWidth: 36, textAlign: 'center' }}>{medals[i] || `#${i + 1}`}</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{r.Champion}</div>
+                  <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
+                    {r.elementos || 0} elementos · {r.done}/{r.total} acciones completadas
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 100, height: 10, background: '#e2e8f0', borderRadius: 5, overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: pctColor(pct), transition: 'width .3s' }} />
+                  </div>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: pctColor(pct), minWidth: 44, textAlign: 'right' }}>{pct}%</span>
+                </div>
+              </div>
+            )
+          })}
+          {ranking.length === 0 && <div style={{ padding: 20, color: '#94a3b8', textAlign: 'center' }}>No hay sponsors configurados</div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── Main Component ─────────────────────────────────────────────────────────
 export default function CincoS({ usuario }) {
   const [proyectos, setProyectos] = useState([])
@@ -1176,6 +1193,16 @@ export default function CincoS({ usuario }) {
     )
   }
 
+  // Vista: Ranking
+  if (vista === 'ranking' && proyectoActivo) {
+    return (
+      <RankingSponsors
+        proyectoId={proyectoActivo.ProyectoId}
+        onBack={() => setVista('menu')}
+      />
+    )
+  }
+
   // Vista: Menú del proyecto
   if (vista === 'menu' && proyectoActivo) {
     return (
@@ -1229,6 +1256,22 @@ export default function CincoS({ usuario }) {
             </div>
             <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>Seguimiento / Dashboard</div>
             <div style={{ fontSize: 13, opacity: 0.9 }}>Progreso del Sponsor y tablero de indicadores</div>
+          </div>
+
+          <div
+            onClick={() => setVista('ranking')}
+            style={{
+              background: 'linear-gradient(135deg, #92400e 0%, #d97706 100%)', borderRadius: 12, padding: 28, cursor: 'pointer',
+              color: '#fff', transition: 'transform .15s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+          >
+            <div style={{ marginBottom: 8 }}>
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5C7.4 4 9 5.5 9 5.5"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5C16.6 4 15 5.5 15 5.5"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>Ranking</div>
+            <div style={{ fontSize: 13, opacity: 0.9 }}>Competencia entre Sponsors</div>
           </div>
         </div>
 
