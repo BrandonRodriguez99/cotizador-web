@@ -1769,6 +1769,219 @@ function WhatsAppModal({ alumnos, onClose }) {
   )
 }
 
+// ── Histórico OPT ──────────────────────────────────────────────────────
+function HistoricoPanel({ token }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [meses, setMeses] = useState(12)
+  const [empresaFilter, setEmpresaFilter] = useState('')
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`${API}/seguimiento-opt/historico?meses=${meses}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.json())
+      .then(d => { setData(d); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [meses])
+
+  if (loading) return <div style={{ padding: 20, color: '#64748b' }}>Cargando histórico...</div>
+  if (!data) return <div style={{ padding: 20, color: '#ef4444' }}>Error al cargar datos</div>
+
+  const empresas = [...new Set(data.resumen.map(r => r.empresa))].sort()
+  const mesesList = [...new Set(data.resumen.map(r => r.mes))].sort().reverse()
+
+  const filteredResumen = empresaFilter
+    ? data.resumen.filter(r => r.empresa === empresaFilter)
+    : data.resumen
+
+  const resumenPorMes = {}
+  for (const r of filteredResumen) {
+    if (!resumenPorMes[r.mes]) resumenPorMes[r.mes] = { mes: r.mes, total: 0, liberados: 0, bajas: 0, remediales: 0, satisfaccionSum: 0, satisfaccionCount: 0, califSum: 0, califCount: 0 }
+    const m = resumenPorMes[r.mes]
+    m.total += r.total; m.liberados += r.liberados; m.bajas += r.bajas; m.remediales += r.remediales
+    if (r.satisfaccionProm) { m.satisfaccionSum += r.satisfaccionProm * r.total; m.satisfaccionCount += r.total }
+    if (r.califLiberacionProm) { m.califSum += r.califLiberacionProm * r.liberados; m.califCount += r.liberados }
+  }
+
+  const kmPorMes = {}
+  for (const r of (empresaFilter ? data.kmRegistro.filter(d => d.empresa === empresaFilter) : data.kmRegistro)) {
+    if (!kmPorMes[r.mes]) kmPorMes[r.mes] = { conRegistro: 0, totalAlumnos: 0, cumpleMeta: 0 }
+    kmPorMes[r.mes].conRegistro += r.conRegistro
+    kmPorMes[r.mes].totalAlumnos += r.totalAlumnos
+    kmPorMes[r.mes].cumpleMeta += r.cumpleMeta
+  }
+
+  const evalPorMes = {}
+  for (const r of (empresaFilter ? data.evaluaciones.filter(d => d.empresa === empresaFilter) : data.evaluaciones)) {
+    if (!evalPorMes[r.mes]) evalPorMes[r.mes] = { suma: 0, count: 0 }
+    evalPorMes[r.mes].suma += r.promedioEval * r.totalEvals
+    evalPorMes[r.mes].count += r.totalEvals
+  }
+
+  const encPorMes = {}
+  for (const r of (empresaFilter ? data.encuestas.filter(d => d.empresa === empresaFilter) : data.encuestas)) {
+    if (!encPorMes[r.mes]) encPorMes[r.mes] = { sumaComp: 0, sumaTotal: 0 }
+    encPorMes[r.mes].sumaComp += r.pctCumplimiento * r.alumnos
+    encPorMes[r.mes].sumaTotal += r.alumnos
+  }
+
+  const rows = mesesList.map(mes => {
+    const r = resumenPorMes[mes] || { total: 0, liberados: 0, bajas: 0, remediales: 0 }
+    const km = kmPorMes[mes]
+    const ev = evalPorMes[mes]
+    const enc = encPorMes[mes]
+    return {
+      mes,
+      total: r.total,
+      liberados: r.liberados,
+      pctBajas: r.total > 0 ? Math.round(r.bajas / r.total * 1000) / 10 : 0,
+      bajas: r.bajas,
+      pctRemediales: r.total > 0 ? Math.round(r.remediales / r.total * 1000) / 10 : 0,
+      remediales: r.remediales,
+      satisfaccion: r.satisfaccionCount > 0 ? Math.round(r.satisfaccionSum / r.satisfaccionCount * 10) / 10 : null,
+      califLib: r.califCount > 0 ? Math.round(r.califSum / r.califCount * 10) / 10 : null,
+      pctRegistro: km ? Math.round(km.conRegistro / km.totalAlumnos * 1000) / 10 : null,
+      pctMetaKm: km ? Math.round(km.cumpleMeta / km.totalAlumnos * 1000) / 10 : null,
+      promedioEval: ev && ev.count > 0 ? Math.round(ev.suma / ev.count) : null,
+      pctEncuestas: enc && enc.sumaTotal > 0 ? Math.round(enc.sumaComp / enc.sumaTotal * 10) / 10 : null,
+    }
+  })
+
+  const totales = rows.reduce((acc, r) => {
+    acc.total += r.total; acc.liberados += r.liberados; acc.bajas += r.bajas; acc.remediales += r.remediales
+    return acc
+  }, { total: 0, liberados: 0, bajas: 0, remediales: 0 })
+
+  const inp = {
+    border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 12px',
+    fontSize: 13, background: '#fff', color: '#0f172a',
+  }
+
+  const colorPct = (val, meta, invert) => {
+    if (val == null) return '#94a3b8'
+    if (invert) return val <= meta ? '#16a34a' : val <= meta * 2 ? '#d97706' : '#dc2626'
+    return val >= meta ? '#16a34a' : val >= meta * 0.5 ? '#d97706' : '#dc2626'
+  }
+
+  const cardStyle = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 20px', flex: '1 1 180px', minWidth: 160 }
+
+  return (
+    <div>
+      {/* Filtros */}
+      <div style={{ display: 'flex', gap: 10, marginBottom: 20, alignItems: 'center', flexWrap: 'wrap' }}>
+        <select value={empresaFilter} onChange={e => setEmpresaFilter(e.target.value)} style={inp}>
+          <option value="">Todas las empresas</option>
+          {empresas.map(e => <option key={e} value={e}>{e}</option>)}
+        </select>
+        <select value={meses} onChange={e => setMeses(Number(e.target.value))} style={inp}>
+          <option value={6}>Últimos 6 meses</option>
+          <option value={12}>Últimos 12 meses</option>
+          <option value={24}>Últimos 24 meses</option>
+        </select>
+      </div>
+
+      {/* Summary cards */}
+      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
+        <div style={cardStyle}>
+          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Total Alumnos</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: '#0f172a' }}>{totales.total}</div>
+        </div>
+        <div style={cardStyle}>
+          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Liberados</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: '#16a34a' }}>{totales.liberados}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{totales.total > 0 ? Math.round(totales.liberados / totales.total * 100) : 0}%</div>
+        </div>
+        <div style={cardStyle}>
+          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Bajas</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: '#dc2626' }}>{totales.bajas}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{totales.total > 0 ? Math.round(totales.bajas / totales.total * 1000) / 10 : 0}%</div>
+        </div>
+        <div style={cardStyle}>
+          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Remediales</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: '#d97706' }}>{totales.remediales}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{totales.total > 0 ? Math.round(totales.remediales / totales.total * 1000) / 10 : 0}%</div>
+        </div>
+      </div>
+
+      {/* Tabla indicadores por empresa */}
+      {!empresaFilter && (
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 20, marginBottom: 20 }}>
+          <h3 style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Indicadores por Empresa (período completo)</h3>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                {['Indicador', 'Meta', ...empresas].map(h => (
+                  <th key={h} style={{ padding: '10px 14px', textAlign: h === 'Indicador' || h === 'Meta' ? 'left' : 'center', fontWeight: 700, color: '#334155', textTransform: 'uppercase', fontSize: 11, letterSpacing: 0.5 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { label: 'Liberados', meta: '-', key: 'liberados' },
+                { label: '% Bajas', meta: '< 10%', key: 'pctBajas', invert: true, threshold: 10 },
+                { label: '% Remediales', meta: '< 10%', key: 'pctRemediales', invert: true, threshold: 10 },
+              ].map(ind => {
+                const empVals = {}
+                for (const e of empresas) {
+                  const empRows = data.resumen.filter(r => r.empresa === e)
+                  const t = empRows.reduce((s, r) => s + r.total, 0)
+                  if (ind.key === 'liberados') empVals[e] = empRows.reduce((s, r) => s + r.liberados, 0)
+                  else if (ind.key === 'pctBajas') empVals[e] = t > 0 ? Math.round(empRows.reduce((s, r) => s + r.bajas, 0) / t * 1000) / 10 : 0
+                  else if (ind.key === 'pctRemediales') empVals[e] = t > 0 ? Math.round(empRows.reduce((s, r) => s + r.remediales, 0) / t * 1000) / 10 : 0
+                }
+                return (
+                  <tr key={ind.key} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 600, color: '#0f172a' }}>{ind.label}</td>
+                    <td style={{ padding: '10px 14px', color: '#64748b', fontSize: 12 }}>{ind.meta}</td>
+                    {empresas.map(e => (
+                      <td key={e} style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 600, color: ind.key === 'liberados' ? '#0f172a' : colorPct(empVals[e], ind.threshold, ind.invert) }}>
+                        {ind.key === 'liberados' ? empVals[e] : `${empVals[e]}%`}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Tabla mensual */}
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 20, overflowX: 'auto' }}>
+        <h3 style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Detalle Mensual {empresaFilter && `— ${empresaFilter}`}</h3>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
+          <thead>
+            <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+              {['Mes', 'Total', 'Liberados', '% Bajas', '% Remediales', 'Satisfacción', 'Calif. Lib.', 'Registro KM', 'Cumple Meta KM', 'Eval. Semanal', 'Encuestas'].map(h => (
+                <th key={h} style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 700, color: '#334155', textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.mes} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                <td style={{ padding: '8px 10px', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap' }}>{r.mes}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', color: '#0f172a', fontWeight: 600 }}>{r.total}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', color: '#16a34a', fontWeight: 600 }}>{r.liberados}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: colorPct(r.pctBajas, 10, true) }}>{r.pctBajas}%</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: colorPct(r.pctRemediales, 10, true) }}>{r.pctRemediales}%</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.satisfaccion != null ? colorPct(r.satisfaccion, 80, false) : '#94a3b8' }}>{r.satisfaccion != null ? `${r.satisfaccion}%` : '—'}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.califLib != null ? '#0f172a' : '#94a3b8' }}>{r.califLib != null ? r.califLib : '—'}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.pctRegistro != null ? colorPct(r.pctRegistro, 80, false) : '#94a3b8' }}>{r.pctRegistro != null ? `${r.pctRegistro}%` : '—'}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.pctMetaKm != null ? colorPct(r.pctMetaKm, 60, false) : '#94a3b8' }}>{r.pctMetaKm != null ? `${r.pctMetaKm}%` : '—'}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.promedioEval != null ? colorPct(r.promedioEval, 70, false) : '#94a3b8' }}>{r.promedioEval != null ? `${r.promedioEval}%` : '—'}</td>
+                <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, color: r.pctEncuestas != null ? colorPct(r.pctEncuestas, 80, false) : '#94a3b8' }}>{r.pctEncuestas != null ? `${r.pctEncuestas}%` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function SeguimientoOPT({ usuario }) {
   const [data, setData] = useState({ portales: [], alumnos: [] })
   const [loading, setLoading] = useState(true)
@@ -1908,6 +2121,9 @@ export default function SeguimientoOPT({ usuario }) {
         <button style={tabStyle(tabEtapa === 'reporte')} onClick={() => setTabEtapa('reporte')}>
           Reporte
         </button>
+        <button style={tabStyle(tabEtapa === 'historico')} onClick={() => setTabEtapa('historico')}>
+          Histórico
+        </button>
       </div>
 
       {tabEtapa === 'alertas' && (
@@ -1918,7 +2134,11 @@ export default function SeguimientoOPT({ usuario }) {
         <ReportePanel alumnos={data.alumnos} portales={data.portales} />
       )}
 
-      {tabEtapa !== 'alertas' && tabEtapa !== 'reporte' && <>
+      {tabEtapa === 'historico' && (
+        <HistoricoPanel token={token} />
+      )}
+
+      {tabEtapa !== 'alertas' && tabEtapa !== 'reporte' && tabEtapa !== 'historico' && <>
       {/* Filtros */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         {data.portales.length > 1 && (
