@@ -669,18 +669,14 @@ function AccionesChampion({ proyectoId, areas, onBack }) {
         </div>
       )}
 
-      {/* Ranking de Sponsors */}
-      {dashboard?.porArea?.length > 0 && (() => {
-        const sponsorMap = {}
-        dashboard.porArea.forEach(a => {
-          const name = a.Champion || 'Sin Sponsor'
-          if (!sponsorMap[name]) sponsorMap[name] = { total: 0, done: 0 }
-          sponsorMap[name].total += (a.eliminar || 0) + (a.reparar || 0) + (a.redTag || 0)
-          sponsorMap[name].done += (a.eliminarOk || 0) + (a.repararOk || 0) + (a.redTagOk || 0)
-        })
-        const ranking = Object.entries(sponsorMap)
-          .map(([name, v]) => ({ name, ...v, pct: v.total ? Math.round(v.done / v.total * 100) : 0 }))
-          .sort((a, b) => b.pct - a.pct || b.done - a.done)
+      {/* Ranking de Sponsors (top 3 global) */}
+      {dashboard?.ranking?.length > 0 && (() => {
+        const ranking = dashboard.ranking.map(r => ({
+          name: r.Champion || 'Sin Sponsor',
+          total: r.total || 0,
+          done: r.done || 0,
+          pct: r.total ? Math.round(r.done / r.total * 100) : 0,
+        }))
         const medals = ['🥇', '🥈', '🥉']
         const pctColor = p => p >= 75 ? '#16a34a' : p >= 40 ? '#d97706' : '#dc2626'
         return (
