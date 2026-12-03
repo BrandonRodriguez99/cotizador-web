@@ -194,6 +194,8 @@ export default function Academia({ usuario, activeTab }) {
   const [filtroModalidad, setFiltroModalidad] = useState('')
   const [filtroBuscar, setFiltroBuscar] = useState('')
   const [menuCurso, setMenuCurso] = useState(null)
+  const [cursosPagina, setCursosPagina] = useState(1)
+  const CURSOS_POR_PAGINA = 25
 
   const loadCursos = useCallback(async () => {
     try {
@@ -490,6 +492,9 @@ export default function Academia({ usuario, activeTab }) {
     }
     return true
   })
+  const cursosTotalPags = Math.max(1, Math.ceil(cursosFiltrados.length / CURSOS_POR_PAGINA))
+  const cursosPagActual = Math.min(cursosPagina, cursosTotalPags)
+  const cursosPaginados = cursosFiltrados.slice((cursosPagActual - 1) * CURSOS_POR_PAGINA, cursosPagActual * CURSOS_POR_PAGINA)
 
   const qrUrl = sesionQR
     ? `${window.location.origin}/asistencia-academia?sesion=${sesionQR}`
@@ -564,21 +569,21 @@ export default function Academia({ usuario, activeTab }) {
 
           {/* Filters */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            <select className="form-control" value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)} style={{ maxWidth: 160, fontSize: 13 }}>
+            <select className="form-control" value={filtroEstado} onChange={e => { setFiltroEstado(e.target.value); setCursosPagina(1) }} style={{ maxWidth: 160, fontSize: 13 }}>
               <option value="">Todos los estados</option>
               <option>Activo</option>
               <option>Próximo</option>
               <option>Completado</option>
             </select>
-            <select className="form-control" value={filtroModalidad} onChange={e => setFiltroModalidad(e.target.value)} style={{ maxWidth: 160, fontSize: 13 }}>
+            <select className="form-control" value={filtroModalidad} onChange={e => { setFiltroModalidad(e.target.value); setCursosPagina(1) }} style={{ maxWidth: 160, fontSize: 13 }}>
               <option value="">Modalidad</option>
               <option>Presencial</option>
               <option>En línea</option>
               <option>Mixto</option>
             </select>
-            <input className="form-control" placeholder="Buscar curso..." value={filtroBuscar} onChange={e => setFiltroBuscar(e.target.value)} style={{ maxWidth: 180, fontSize: 13 }} />
+            <input className="form-control" placeholder="Buscar curso..." value={filtroBuscar} onChange={e => { setFiltroBuscar(e.target.value); setCursosPagina(1) }} style={{ maxWidth: 180, fontSize: 13 }} />
             {(filtroEstado || filtroModalidad || filtroBuscar) && (
-              <button className="ghost-button" style={{ fontSize: 12 }} onClick={() => { setFiltroEstado(''); setFiltroModalidad(''); setFiltroBuscar('') }}>Limpiar</button>
+              <button className="ghost-button" style={{ fontSize: 12 }} onClick={() => { setFiltroEstado(''); setFiltroModalidad(''); setFiltroBuscar(''); setCursosPagina(1) }}>Limpiar</button>
             )}
           </div>
 
@@ -600,11 +605,11 @@ export default function Academia({ usuario, activeTab }) {
                 </tr>
               </thead>
               <tbody>
-                {cursosFiltrados.length === 0 ? (
+                {cursosPaginados.length === 0 ? (
                   <tr><td colSpan={7} style={{ padding: 40, color: '#9ca3af', textAlign: 'center', fontSize: 14 }}>
                     {loading ? 'Cargando...' : 'No hay cursos registrados'}
                   </td></tr>
-                ) : cursosFiltrados.map(c => {
+                ) : cursosPaginados.map(c => {
                   const cursoPasado = c.FechaFin && new Date(String(c.FechaFin).slice(0,10) + 'T00:00:00') < new Date(new Date().toDateString())
                   const estaAbierto = c.Habilitado !== false && !cursoPasado
                   const pctCap = Math.min(100, ((c.Inscritos || 0) / (c.Capacidad || 1)) * 100)
@@ -718,7 +723,16 @@ export default function Academia({ usuario, activeTab }) {
               </tbody>
             </table>
           </div>
-          <div className="table-footer" style={{ color: '#9ca3af', fontSize: 12, padding: '8px 0' }}>{cursosFiltrados.length} curso{cursosFiltrados.length !== 1 ? 's' : ''}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
+            <span style={{ color: '#9ca3af', fontSize: 12 }}>{cursosFiltrados.length} curso{cursosFiltrados.length !== 1 ? 's' : ''}</span>
+            {cursosTotalPags > 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button className="secondary-button" style={{ fontSize: 12, padding: '4px 10px' }} disabled={cursosPagActual <= 1} onClick={() => setCursosPagina(cursosPagActual - 1)}>Anterior</button>
+                <span style={{ fontSize: 13, color: '#6b7280' }}>Página {cursosPagActual} de {cursosTotalPags}</span>
+                <button className="secondary-button" style={{ fontSize: 12, padding: '4px 10px' }} disabled={cursosPagActual >= cursosTotalPags} onClick={() => setCursosPagina(cursosPagActual + 1)}>Siguiente</button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
