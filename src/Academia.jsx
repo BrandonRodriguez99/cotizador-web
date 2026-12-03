@@ -509,7 +509,7 @@ export default function Academia({ usuario, activeTab }) {
           </p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="ghost-button" onClick={actualizar} style={{ fontSize: 13 }}>Actualizar</button>
-            {!esCapacitacion && (
+            {!esCapacitacion && tab === 'cursos' && (
               <button className="primary-button" onClick={() => { setShowNuevoCurso(true); setEditandoCurso(null) }} style={{ fontSize: 13 }}>
                 + Nuevo curso
               </button>
