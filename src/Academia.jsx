@@ -742,7 +742,7 @@ export default function Academia({ usuario, activeTab }) {
         const cursosDisponibles = cursos.filter(c =>
           c.Habilitado !== false &&
           (c.Estado === 'Activo' || c.Estado === 'Próximo') &&
-          !(c.FechaFin && new Date(String(c.FechaFin).slice(0,10) + 'T00:00:00') < hoy)
+          !(c.FechaFin && new Date(String(c.FechaFin).slice(0,10) + 'T00:00:00') <= hoy)
         )
         const nombresUnicosInsc = [...new Set(cursosDisponibles.map(c => c.Nombre))].sort()
         const cursosDelNombreInsc = filtroNombreCursoInsc ? cursosDisponibles.filter(c => c.Nombre === filtroNombreCursoInsc) : []
