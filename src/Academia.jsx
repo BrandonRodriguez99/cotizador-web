@@ -1344,7 +1344,9 @@ export default function Academia({ usuario, activeTab }) {
 
           {!cursoAsistencia && !loadingAsistencias && (
             <div style={{ textAlign: 'center', padding: '48px 20px', color: '#9ca3af' }}>
-              <div style={{ fontSize: 36, marginBottom: 8, opacity: 0.3 }}>📊</div>
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" style={{ margin: '0 auto 12px', display: 'block' }}>
+                <rect x="18" y="3" width="4" height="18" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="2" y="13" width="4" height="8" rx="1"/>
+              </svg>
               <p>Selecciona un curso{filtroNombreCurso && cursosDelNombre.length > 1 ? ' y generación' : ''} para ver la matriz de asistencia</p>
             </div>
           )}
