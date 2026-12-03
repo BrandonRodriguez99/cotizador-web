@@ -658,6 +658,10 @@ textarea.form-control {
   overflow-x: auto;
 }
 
+.academia-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .cost-table,
 .participants-table {
   width: 100%;

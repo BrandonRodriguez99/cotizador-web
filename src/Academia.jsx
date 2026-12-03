@@ -514,7 +514,7 @@ export default function Academia({ usuario, activeTab }) {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border, #e5e7eb)', margin: '12px 0 0', overflowX: 'auto' }}>
+      <div className="academia-tabs-bar" style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--border, #e5e7eb)', margin: '12px 0 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {TABS.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)}
             style={{
