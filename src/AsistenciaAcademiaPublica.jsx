@@ -99,7 +99,7 @@ export default function AsistenciaAcademiaPublica() {
                   { label: 'Empresa', value: empleado.Empresa || '-' },
                   { label: 'Curso', value: empleado.CursoNombre },
                   { label: 'Sesión', value: `Sesión ${empleado.Sesion}` },
-                  { label: 'Fecha', value: new Date(empleado.FechaSesion).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) },
+                  { label: 'Fecha', value: (() => { const p = String(empleado.FechaSesion).slice(0,10).split('-'); return new Date(p[0], p[1]-1, p[2]).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }); })() },
                 ].map(d => (
                   <div key={d.label} style={{ background: '#f3f4f6', borderRadius: 8, padding: '8px 14px' }}>
                     <div style={{ fontSize: 11, color: '#9ca3af', textTransform: 'uppercase' }}>{d.label}</div>
