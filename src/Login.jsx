@@ -115,9 +115,6 @@ export default function Login({ onLogin }) {
             <button type="submit" className="login-btn" disabled={loading}>
               {loading ? 'Entrando...' : 'Entrar'}
             </button>
-            <button type="button" className="login-link" onClick={() => goTo('recuperar')}>
-              Olvidé mi contraseña
-            </button>
           </form>
         )}
 
