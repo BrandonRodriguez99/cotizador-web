@@ -894,3 +894,8 @@ export function getPlanosDormitorios() { return fetchJson('dormitorios/planos', 
 export function savePlanoDormitorio(planta, imagen) { return fetchJson(`dormitorios/planos/${encodeURIComponent(planta)}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ imagen }) }) }
 export function deletePlanoDormitorio(planta) { return fetchJson(`dormitorios/planos/${encodeURIComponent(planta)}`, { method: 'DELETE', headers: authHeaders() }) }
 export function savePosicionesDormitorios(posiciones) { return fetchJson('dormitorios/posiciones', { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ posiciones }) }) }
+export function getPlanesEstancia() { return fetchJson('dormitorios/planes-estancia', { headers: authHeaders() }) }
+export function createPlanEstancia(data) { return fetchJson('dormitorios/planes-estancia', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function updatePlanEstancia(id, data) { return fetchJson(`dormitorios/planes-estancia/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function deletePlanEstancia(id) { return fetchJson(`dormitorios/planes-estancia/${id}`, { method: 'DELETE', headers: authHeaders() }) }
+export function getCronogramaDormitorios(fecha) { const params = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/cronograma${params}`, { headers: authHeaders() }) }

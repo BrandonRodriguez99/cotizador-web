@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -166,6 +166,20 @@ export default function Dormitorios() {
   const planoRef = useRef(null)
   const fileInputRef = useRef(null)
 
+  // Planes de estancia
+  const [planesEstancia, setPlanesEstancia] = useState([])
+  const [planSeleccionado, setPlanSeleccionado] = useState('')
+
+  // Cronograma
+  const [cronograma, setCronograma] = useState([])
+  const [cronoLoading, setCronoLoading] = useState(false)
+  const [cronoSemana, setCronoSemana] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); return d.toISOString().substring(0,10)
+  })
+  const [cronoPlanta, setCronoPlanta] = useState('')
+  const [showPlanesConfig, setShowPlanesConfig] = useState(false)
+  const [nuevoPlan, setNuevoPlan] = useState({ Nombre: '', DuracionSemanas: '' })
+
   const load = useCallback(async () => {
     try {
       const data = await getDormitorios()
@@ -180,6 +194,7 @@ export default function Dormitorios() {
     getGeneracionesDormitorio().then(setGeneraciones).catch(() => {})
     getEmpresasOperadores().then(setEmpresas).catch(() => {})
     getPlanosDormitorios().then(setPlanos).catch(() => {})
+    getPlanesEstancia().then(setPlanesEstancia).catch(() => {})
   }, [load])
 
   useEffect(() => {
@@ -268,9 +283,19 @@ export default function Dormitorios() {
     return operadores.filter(o => o.NombreCompleto.toLowerCase().includes(q) || (o.Matricula || '').toLowerCase().includes(q))
   }, [operadores, busqOperador])
 
+  const cargarCronograma = async () => {
+    setCronoLoading(true)
+    try {
+      const data = await getCronogramaDormitorios(cronoSemana)
+      setCronograma(data)
+    } catch (e) { console.error(e) }
+    setCronoLoading(false)
+  }
+
   const handleCheckin = async (persona) => {
     if (!selected) return
-    await checkinDormitorio(selected.DormitorioId, { ...persona, TipoOcupante: tipoCheckin === 'alumno' ? 'Alumno' : 'Operador' })
+    if (!planSeleccionado) { alert('Selecciona un plan de estancia'); return }
+    await checkinDormitorio(selected.DormitorioId, { ...persona, TipoOcupante: tipoCheckin === 'alumno' ? 'Alumno' : 'Operador', PlanEstanciaId: parseInt(planSeleccionado) })
     if (tipoCheckin === 'alumno') {
       setResultados(prev => prev.filter(a => a.Id !== persona.Id))
     } else {
@@ -305,6 +330,7 @@ export default function Dormitorios() {
   useEffect(() => {
     if (vistaActiva === 'historial') cargarHistorialGlobal()
     if (vistaActiva === 'dashboard') cargarDashboard()
+    if (vistaActiva === 'cronograma') cargarCronograma()
   }, [vistaActiva])
 
   const cargarDashboard = async (dias) => {
@@ -443,6 +469,7 @@ export default function Dormitorios() {
       <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: `2px solid ${C.g200}` }}>
         {[
           { id: 'plano', label: 'Plano de Habitaciones' },
+          { id: 'cronograma', label: 'Cronograma' },
           { id: 'historial', label: 'Historial de Ocupación' },
           { id: 'dashboard', label: 'Dashboard' },
         ].map(t => (
@@ -778,6 +805,214 @@ export default function Dormitorios() {
           </div>
         </>
       )}
+
+      {/* ==================== VISTA CRONOGRAMA ==================== */}
+      {vistaActiva === 'cronograma' && (() => {
+        const lunes = new Date(cronoSemana + 'T12:00:00')
+        const dias = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(lunes); d.setDate(d.getDate() + i); return d
+        })
+        const fmtDia = d => d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' })
+        const fmtFechaCorta = d => d.toISOString().substring(0, 10)
+        const hoy = new Date().toISOString().substring(0, 10)
+
+        const cambiarSemana = (dir) => {
+          const d = new Date(lunes); d.setDate(d.getDate() + dir * 7)
+          setCronoSemana(d.toISOString().substring(0, 10))
+          setTimeout(cargarCronograma, 50)
+        }
+        const irHoy = () => {
+          const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1)
+          setCronoSemana(d.toISOString().substring(0, 10))
+          setTimeout(cargarCronograma, 50)
+        }
+
+        const habitacionesFiltradas = cronoPlanta
+          ? cronograma.filter(h => h.Planta === cronoPlanta)
+          : cronograma
+
+        const liberacionesHoy = []
+        const liberacionesSemana = []
+        habitacionesFiltradas.forEach(h => {
+          h.ocupantes.forEach(o => {
+            if (!o.FechaFinEstancia) return
+            const fin = fmtFechaCorta(new Date(o.FechaFinEstancia))
+            if (fin === hoy) liberacionesHoy.push({ ...o, Codigo: h.Codigo })
+            if (fin >= fmtFechaCorta(dias[0]) && fin <= fmtFechaCorta(dias[6])) liberacionesSemana.push({ ...o, Codigo: h.Codigo })
+          })
+        })
+
+        return (
+          <div>
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <select value={cronoPlanta} onChange={e => setCronoPlanta(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: 8, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                  <option value="">Todas las plantas</option>
+                  <option value="Baja">Planta Baja</option>
+                  <option value="Alta">Planta Alta</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <button onClick={() => cambiarSemana(-1)} style={{ padding: '6px 12px', border: `1px solid ${C.g200}`, borderRadius: 6, background: '#fff', cursor: 'pointer', fontSize: 14 }}>‹</button>
+                <span style={{ fontSize: 14, fontWeight: 600, color: C.navy, minWidth: 200, textAlign: 'center' }}>
+                  {dias[0].toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} – {dias[6].toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </span>
+                <button onClick={() => cambiarSemana(1)} style={{ padding: '6px 12px', border: `1px solid ${C.g200}`, borderRadius: 6, background: '#fff', cursor: 'pointer', fontSize: 14 }}>›</button>
+              </div>
+              <button onClick={irHoy} style={{ padding: '6px 16px', borderRadius: 6, border: `1px solid ${C.navy}`, background: C.navy, color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Hoy</button>
+              <button onClick={() => setShowPlanesConfig(!showPlanesConfig)} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, cursor: 'pointer', color: C.g600 }}>⚙ Planes</button>
+            </div>
+
+            {/* Resumen rápido */}
+            <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+              {[
+                { label: `Hoy: ${liberacionesHoy.length} liberaciones`, icon: '🔑', bg: '#fef3c7', color: '#92400e' },
+                { label: `Esta semana: ${liberacionesSemana.length}`, icon: '📅', bg: '#ede9fe', color: '#6d28d9' },
+              ].map((s, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderRadius: 20, background: s.bg, fontSize: 13, fontWeight: 600, color: s.color }}>
+                  <span>{s.icon}</span> {s.label}
+                </div>
+              ))}
+            </div>
+
+            {/* Config planes */}
+            {showPlanesConfig && (
+              <div style={{ background: C.g50, borderRadius: 10, padding: 16, marginBottom: 16, border: `1px solid ${C.g200}` }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: C.navy, marginBottom: 12 }}>Planes de estancia</div>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                  {planesEstancia.map(p => (
+                    <div key={p.PlanEstanciaId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: '#fff', border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <span style={{ fontWeight: 600 }}>{p.Nombre}</span>
+                      <span style={{ color: C.g400 }}>({p.DuracionSemanas} sem.)</span>
+                      <button onClick={async () => {
+                        if (!window.confirm(`¿Eliminar plan "${p.Nombre}"?`)) return
+                        await deletePlanEstancia(p.PlanEstanciaId)
+                        setPlanesEstancia(prev => prev.filter(x => x.PlanEstanciaId !== p.PlanEstanciaId))
+                      }} style={{ background: 'none', border: 'none', color: C.g400, cursor: 'pointer', fontSize: 14, padding: '0 4px' }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input value={nuevoPlan.Nombre} onChange={e => setNuevoPlan(p => ({ ...p, Nombre: e.target.value }))}
+                    placeholder="Nombre (ej: 3 semanas)" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, flex: 1 }} />
+                  <input type="number" value={nuevoPlan.DuracionSemanas} onChange={e => setNuevoPlan(p => ({ ...p, DuracionSemanas: e.target.value }))}
+                    placeholder="Semanas" min="1" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, width: 80 }} />
+                  <button onClick={async () => {
+                    if (!nuevoPlan.Nombre || !nuevoPlan.DuracionSemanas) return
+                    const created = await createPlanEstancia({ Nombre: nuevoPlan.Nombre, DuracionSemanas: parseInt(nuevoPlan.DuracionSemanas) })
+                    setPlanesEstancia(prev => [...prev, created])
+                    setNuevoPlan({ Nombre: '', DuracionSemanas: '' })
+                  }} style={{ padding: '6px 16px', borderRadius: 6, background: C.navy, color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Agregar</button>
+                </div>
+              </div>
+            )}
+
+            {/* Leyenda */}
+            <div style={{ display: 'flex', gap: 16, marginBottom: 12, fontSize: 12, color: C.g500, alignItems: 'center' }}>
+              <span>Leyenda:</span>
+              {[
+                { color: '#ef4444', label: 'Ocupada' },
+                { color: '#f59e0b', label: 'Libera pronto' },
+                { color: '#22c55e', label: 'Disponible' },
+                { color: '#94a3b8', label: 'Mantenimiento' },
+              ].map(l => (
+                <span key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ width: 12, height: 12, borderRadius: 3, background: l.color, display: 'inline-block' }} /> {l.label}
+                </span>
+              ))}
+            </div>
+
+            {/* Tabla Gantt */}
+            {cronoLoading ? (
+              <div style={{ padding: 40, textAlign: 'center', color: C.g400 }}>Cargando cronograma...</div>
+            ) : (
+              <div style={{ overflowX: 'auto', border: `1px solid ${C.g200}`, borderRadius: 10 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ background: C.navy, color: '#fff' }}>
+                      <th style={{ padding: '10px 14px', textAlign: 'left', position: 'sticky', left: 0, background: C.navy, zIndex: 2, minWidth: 90 }}>Habitación</th>
+                      {dias.map(d => (
+                        <th key={fmtFechaCorta(d)} style={{ padding: '10px 8px', textAlign: 'center', minWidth: 100,
+                          background: fmtFechaCorta(d) === hoy ? '#1e40af' : C.navy }}>
+                          {fmtDia(d)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {habitacionesFiltradas.map(hab => {
+                      return (
+                        <tr key={hab.DormitorioId} style={{ borderBottom: `1px solid ${C.g100}` }}>
+                          <td style={{ padding: '8px 14px', fontWeight: 600, color: C.navy, position: 'sticky', left: 0, background: '#fff', zIndex: 1, whiteSpace: 'nowrap' }}>
+                            {hab.Codigo}
+                          </td>
+                          {dias.map(dia => {
+                            const diaStr = fmtFechaCorta(dia)
+                            const isMantto = hab.Estado === 'Mantenimiento'
+
+                            const ocuDia = hab.ocupantes.filter(o => {
+                              const ini = fmtFechaCorta(new Date(o.FechaCheckIn))
+                              const fin = o.FechaFinEstancia ? fmtFechaCorta(new Date(o.FechaFinEstancia)) : '9999-12-31'
+                              return ini <= diaStr && fin >= diaStr
+                            })
+
+                            let bg = '#dcfce7'
+                            let color = '#16a34a'
+                            let texto = ''
+
+                            if (isMantto) {
+                              bg = '#f1f5f9'; color = '#94a3b8'; texto = 'Mantto.'
+                            } else if (ocuDia.length > 0) {
+                              const liberaHoy = ocuDia.some(o => o.FechaFinEstancia && fmtFechaCorta(new Date(o.FechaFinEstancia)) === diaStr)
+                              if (liberaHoy) {
+                                bg = '#fef3c7'; color = '#d97706'
+                                const lib = ocuDia.find(o => o.FechaFinEstancia && fmtFechaCorta(new Date(o.FechaFinEstancia)) === diaStr)
+                                texto = lib ? lib.NombreCompleto.split(' ')[0] : ''
+                              } else {
+                                bg = '#fee2e2'; color = '#dc2626'
+                                texto = ocuDia.length === 1 ? ocuDia[0].NombreCompleto.split(' ')[0] : `${ocuDia.length} ocu.`
+                              }
+                            }
+
+                            return (
+                              <td key={diaStr} style={{ padding: '4px 2px', textAlign: 'center' }}>
+                                <div style={{ background: bg, color, borderRadius: 6, padding: '6px 4px', fontSize: 11, fontWeight: 600,
+                                  border: fmtFechaCorta(dia) === hoy ? '2px solid #3b82f6' : 'none', minHeight: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                  title={ocuDia.map(o => `${o.NombreCompleto} (${o.PlanNombre || 'Sin plan'})`).join('\n')}>
+                                  {texto}
+                                </div>
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Liberaciones de hoy */}
+            {liberacionesHoy.length > 0 && (
+              <div style={{ marginTop: 20, background: '#fef3c7', borderRadius: 10, padding: 16 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#92400e', marginBottom: 10 }}>Liberaciones previstas hoy</div>
+                {liberacionesHoy.map(o => (
+                  <div key={o.OcupanteId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: '#fff', borderRadius: 8, marginBottom: 6, border: `1px solid #fde68a` }}>
+                    <div>
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{o.Codigo}</span>
+                      <span style={{ color: C.g500, fontSize: 12, marginLeft: 8 }}>{o.NombreCompleto}</span>
+                      <span style={{ color: C.g400, fontSize: 11, marginLeft: 8 }}>{o.PlanNombre || ''}</span>
+                    </div>
+                    <span style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>{o.FechaFinEstancia ? new Date(o.FechaFinEstancia).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })()}
 
       {/* ==================== VISTA HISTORIAL ==================== */}
       {vistaActiva === 'historial' && (
@@ -1157,6 +1392,15 @@ export default function Dormitorios() {
             {/* ===== CHECK-IN DUAL: ALUMNO / OPERADOR ===== */}
             {showCheckin && (
               <div style={{ background: '#f0fdf4', borderRadius: 10, padding: 16 }}>
+                {/* Plan de estancia */}
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: C.g600, marginBottom: 4, display: 'block' }}>Plan de estancia *</label>
+                  <select value={planSeleccionado} onChange={e => setPlanSeleccionado(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${C.g200}`, fontSize: 13, background: '#fff' }}>
+                    <option value="">— Seleccionar plan —</option>
+                    {planesEstancia.map(p => <option key={p.PlanEstanciaId} value={p.PlanEstanciaId}>{p.Nombre} ({p.DuracionSemanas} sem.)</option>)}
+                  </select>
+                </div>
                 {/* Toggle tipo */}
                 <div style={{ display: 'flex', gap: 0, marginBottom: 12, borderRadius: 8, overflow: 'hidden', border: `1px solid ${C.g200}` }}>
                   <button onClick={() => { setTipoCheckin('alumno'); setBusqOperador('') }}
