@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -1616,36 +1616,44 @@ export default function Dormitorios() {
         </div>
       )}
 
-      {/* Modal confirmación check-in con kit */}
+      {/* Modal confirmación check-in con kit editable */}
       {checkinResult && checkinResult.kit && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
           <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '95%', maxWidth: 440 }}>
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
-              <div style={{ fontSize: 36, marginBottom: 8 }}>✓</div>
-              <h3 style={{ margin: '0 0 4px', fontSize: 18, color: C.disponible }}>Check-in exitoso</h3>
+              <h3 style={{ margin: '0 0 4px', fontSize: 18, color: C.navy }}>Entrega de kit de ropa de cama</h3>
               <p style={{ margin: 0, fontSize: 13, color: C.g500 }}>{checkinResult.NombreCompleto} — Cama {checkinResult.Cama}</p>
               {checkinResult.FechaFinEstancia && <p style={{ margin: '4px 0 0', fontSize: 12, color: C.g400 }}>Estancia hasta: {fmtFecha(checkinResult.FechaFinEstancia)}</p>}
             </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Kit de ropa de cama entregado</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead><tr style={{ background: C.g50 }}>
-                  <th style={{ ...thS }}>Pieza</th>
-                  <th style={{ ...thS, textAlign: 'center' }}>Cantidad</th>
-                </tr></thead>
-                <tbody>
-                  {checkinResult.kit.map(k => (
-                    <tr key={k.KitId} style={{ borderBottom: `1px solid ${C.g100}` }}>
-                      <td style={{ ...tdS }}>{k.Pieza}</td>
-                      <td style={{ ...tdS, textAlign: 'center' }}>{k.CantidadEntregada}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <button onClick={() => { setCheckinResult(null); setShowModal(false) }}
+            <div style={{ marginBottom: 8, fontSize: 12, color: C.g500 }}>Ajusta las cantidades según lo que se entrega al ocupante:</div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 16 }}>
+              <thead><tr style={{ background: C.g50 }}>
+                <th style={{ ...thS }}>Pieza</th>
+                <th style={{ ...thS, textAlign: 'center' }}>Cantidad</th>
+              </tr></thead>
+              <tbody>
+                {checkinResult.kit.map((k, i) => (
+                  <tr key={k.KitId} style={{ borderBottom: `1px solid ${C.g100}` }}>
+                    <td style={{ ...tdS }}>{k.Pieza}</td>
+                    <td style={{ ...tdS, textAlign: 'center' }}>
+                      <input type="number" min={0} max={9} value={k.CantidadEntregada}
+                        onChange={e => {
+                          const updated = { ...checkinResult, kit: checkinResult.kit.map((item, j) => j === i ? { ...item, CantidadEntregada: parseInt(e.target.value) || 0 } : item) }
+                          setCheckinResult(updated)
+                        }}
+                        style={{ width: 50, textAlign: 'center', border: `1px solid ${C.g200}`, borderRadius: 4, padding: '2px 4px' }} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <button onClick={async () => {
+              await updateKitRopaCama(checkinResult.OcupanteId, checkinResult.kit.map(k => ({ KitId: k.KitId, CantidadEntregada: k.CantidadEntregada })))
+              setCheckinResult(null)
+              setShowModal(false)
+            }}
               style={{ width: '100%', background: C.navy, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 0', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              Aceptar
+              Confirmar entrega
             </button>
           </div>
         </div>
