@@ -178,7 +178,7 @@ export default function Dormitorios() {
   })
   const [cronoPlanta, setCronoPlanta] = useState('')
   const [showPlanesConfig, setShowPlanesConfig] = useState(false)
-  const [nuevoPlan, setNuevoPlan] = useState({ Nombre: '', DuracionDias: '' })
+  const [nuevoPlan, setNuevoPlan] = useState({ Nombre: '', duracion: '', unidad: 'semanas' })
 
   // Check-out con inspección
   const [checkoutOcupante, setCheckoutOcupante] = useState(null)
@@ -906,7 +906,7 @@ export default function Dormitorios() {
                   {planesEstancia.map(p => (
                     <div key={p.PlanEstanciaId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: '#fff', border: `1px solid ${C.g200}`, fontSize: 13 }}>
                       <span style={{ fontWeight: 600 }}>{p.Nombre}</span>
-                      <span style={{ color: C.g400 }}>({p.DuracionDias}d)</span>
+                      <span style={{ color: C.g400 }}>({p.DuracionSemanas ? `${p.DuracionSemanas} sem` : `${p.DuracionDias}d`})</span>
                       <button onClick={async () => {
                         if (!window.confirm(`¿Eliminar plan "${p.Nombre}"?`)) return
                         await deletePlanEstancia(p.PlanEstanciaId)
@@ -918,13 +918,20 @@ export default function Dormitorios() {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input value={nuevoPlan.Nombre} onChange={e => setNuevoPlan(p => ({ ...p, Nombre: e.target.value }))}
                     placeholder="Nombre (ej: 3 semanas)" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, flex: 1 }} />
-                  <input type="number" value={nuevoPlan.DuracionDias} onChange={e => setNuevoPlan(p => ({ ...p, DuracionDias: e.target.value }))}
-                    placeholder="Días" min="1" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, width: 80 }} />
+                  <input type="number" value={nuevoPlan.duracion} onChange={e => setNuevoPlan(p => ({ ...p, duracion: e.target.value }))}
+                    placeholder={nuevoPlan.unidad === 'semanas' ? 'Semanas' : 'Días'} min="1"
+                    style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, width: 80 }} />
+                  <select value={nuevoPlan.unidad} onChange={e => setNuevoPlan(p => ({ ...p, unidad: e.target.value }))}
+                    style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                    <option value="semanas">Semanas</option>
+                    <option value="dias">Días</option>
+                  </select>
                   <button onClick={async () => {
-                    if (!nuevoPlan.Nombre || !nuevoPlan.DuracionDias) return
-                    const created = await createPlanEstancia({ Nombre: nuevoPlan.Nombre, DuracionDias: parseInt(nuevoPlan.DuracionDias) })
+                    if (!nuevoPlan.Nombre || !nuevoPlan.duracion) return
+                    const dias = nuevoPlan.unidad === 'semanas' ? parseInt(nuevoPlan.duracion) * 7 : parseInt(nuevoPlan.duracion)
+                    const created = await createPlanEstancia({ Nombre: nuevoPlan.Nombre, DuracionDias: dias })
                     setPlanesEstancia(prev => [...prev, created])
-                    setNuevoPlan({ Nombre: '', DuracionDias: '' })
+                    setNuevoPlan({ Nombre: '', duracion: '', unidad: 'semanas' })
                   }} style={{ padding: '6px 16px', borderRadius: 6, background: C.navy, color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Agregar</button>
                 </div>
               </div>
@@ -1419,7 +1426,7 @@ export default function Dormitorios() {
                   <select value={planSeleccionado} onChange={e => setPlanSeleccionado(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${C.g200}`, fontSize: 13, background: '#fff' }}>
                     <option value="">— Seleccionar plan —</option>
-                    {planesEstancia.map(p => <option key={p.PlanEstanciaId} value={p.PlanEstanciaId}>{p.Nombre} ({p.DuracionDias}d)</option>)}
+                    {planesEstancia.map(p => <option key={p.PlanEstanciaId} value={p.PlanEstanciaId}>{p.Nombre} ({p.DuracionSemanas ? `${p.DuracionSemanas} sem` : `${p.DuracionDias}d`})</option>)}
                   </select>
                 </div>
                 {/* Toggle tipo */}
