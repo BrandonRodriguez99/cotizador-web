@@ -159,6 +159,10 @@ export default function Dormitorios() {
   const [resizeRoom, setResizeRoom] = useState(null)
   const [localPositions, setLocalPositions] = useState({})
   const [localSizes, setLocalSizes] = useState({})
+  const [selectedRooms, setSelectedRooms] = useState(new Set())
+  const [bulkW, setBulkW] = useState('')
+  const [bulkH, setBulkH] = useState('')
+  const dragStartRef = useRef(null)
   const planoRef = useRef(null)
   const fileInputRef = useRef(null)
 
@@ -567,7 +571,7 @@ export default function Dormitorios() {
                       style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: C.disponible, fontSize: 12, fontWeight: 700, color: '#fff', cursor: 'pointer' }}>
                       Guardar plano
                     </button>
-                    <button onClick={() => { setEditMode(false); setLocalPositions({}); setLocalSizes({}); setResizeRoom(null) }}
+                    <button onClick={() => { setEditMode(false); setLocalPositions({}); setLocalSizes({}); setResizeRoom(null); setSelectedRooms(new Set()); setBulkW(''); setBulkH('') }}
                       style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.g600, cursor: 'pointer' }}>
                       Cancelar
                     </button>
@@ -601,6 +605,44 @@ export default function Dormitorios() {
                 )}
               </div>
             </div>
+
+            {/* Panel de tamaño masivo */}
+            {editMode && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '10px 14px', background: '#f0f4ff', borderRadius: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: C.navy }}>Tamaño:</span>
+                <label style={{ fontSize: 12, color: C.g600 }}>Ancho %
+                  <input type="number" min="1" max="30" step="0.5" value={bulkW} onChange={e => setBulkW(e.target.value)}
+                    style={{ width: 60, marginLeft: 4, padding: '4px 6px', borderRadius: 4, border: `1px solid ${C.g200}`, fontSize: 12 }} />
+                </label>
+                <label style={{ fontSize: 12, color: C.g600 }}>Alto %
+                  <input type="number" min="1" max="30" step="0.5" value={bulkH} onChange={e => setBulkH(e.target.value)}
+                    style={{ width: 60, marginLeft: 4, padding: '4px 6px', borderRadius: 4, border: `1px solid ${C.g200}`, fontSize: 12 }} />
+                </label>
+                <button onClick={() => {
+                  const w = parseFloat(bulkW), h = parseFloat(bulkH)
+                  if (!w && !h) return
+                  const targets = selectedRooms.size > 0 ? selectedRooms : new Set(plantaRooms.map(r => r.codigo))
+                  setLocalSizes(prev => {
+                    const next = { ...prev }
+                    targets.forEach(codigo => {
+                      const cur = next[codigo] || { w: 3.5, h: 5 }
+                      next[codigo] = { w: w || cur.w, h: h || cur.h }
+                    })
+                    return next
+                  })
+                }}
+                  style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: C.navy, color: '#fff', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  Aplicar {selectedRooms.size > 0 ? `a ${selectedRooms.size} seleccionadas` : 'a todas'}
+                </button>
+                {selectedRooms.size > 0 && (
+                  <button onClick={() => setSelectedRooms(new Set())}
+                    style={{ padding: '5px 12px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, color: C.g600, cursor: 'pointer' }}>
+                    Deseleccionar
+                  </button>
+                )}
+                <span style={{ fontSize: 11, color: C.g400, marginLeft: 4 }}>Clic en habitación para seleccionar/deseleccionar</span>
+              </div>
+            )}
 
             {/* Plano interactivo con imagen de fondo */}
             {planos[planta] ? (
@@ -648,14 +690,20 @@ export default function Dormitorios() {
                   const roomW = sz ? `${sz.w}%` : '52px'
                   const roomH = sz ? `${sz.h}%` : '40px'
                   const isActive = dragRoom === r.codigo || resizeRoom === r.codigo
+                  const isSel = selectedRooms.has(r.codigo)
                   return (
                     <div key={r.codigo}
-                      onMouseDown={editMode ? (e) => { e.preventDefault(); setDragRoom(r.codigo) } : undefined}
-                      onClick={!editMode ? () => handleRoomClick(r.codigo) : undefined}
+                      onMouseDown={editMode ? (e) => { e.preventDefault(); dragStartRef.current = { x: e.clientX, y: e.clientY }; setDragRoom(r.codigo) } : undefined}
+                      onClick={editMode ? (e) => {
+                        const ds = dragStartRef.current
+                        if (ds && (Math.abs(e.clientX - ds.x) > 4 || Math.abs(e.clientY - ds.y) > 4)) return
+                        setSelectedRooms(prev => { const s = new Set(prev); s.has(r.codigo) ? s.delete(r.codigo) : s.add(r.codigo); return s })
+                      } : () => handleRoomClick(r.codigo)}
                       style={{
                         position: 'absolute', left: `${left}%`, top: `${top}%`, transform: 'translate(-50%, -50%)',
                         width: roomW, height: roomH, minWidth: 36, minHeight: 28, borderRadius: 6, background: color,
-                        border: `2px solid ${isM ? C.mujeres : C.hombres}`,
+                        border: editMode && isSel ? '3px solid #fff' : `2px solid ${isM ? C.mujeres : C.hombres}`,
+                        outline: editMode && isSel ? `2px solid ${C.navy}` : 'none',
                         opacity: matchesFiltro ? 1 : 0.2, cursor: editMode ? 'grab' : 'pointer',
                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                         padding: '2px', userSelect: 'none', zIndex: isActive ? 100 : 1,
