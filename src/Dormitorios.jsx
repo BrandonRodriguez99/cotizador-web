@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios } from './api'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -152,6 +152,14 @@ export default function Dormitorios() {
   const [dashLoading, setDashLoading] = useState(false)
   const [dashDias, setDashDias] = useState(30)
 
+  // Plano interactivo
+  const [planos, setPlanos] = useState({})
+  const [editMode, setEditMode] = useState(false)
+  const [dragRoom, setDragRoom] = useState(null)
+  const [localPositions, setLocalPositions] = useState({})
+  const planoRef = useRef(null)
+  const fileInputRef = useRef(null)
+
   const load = useCallback(async () => {
     try {
       const data = await getDormitorios()
@@ -165,6 +173,7 @@ export default function Dormitorios() {
     load()
     getGeneracionesDormitorio().then(setGeneraciones).catch(() => {})
     getEmpresasOperadores().then(setEmpresas).catch(() => {})
+    getPlanosDormitorios().then(setPlanos).catch(() => {})
   }, [load])
 
   useEffect(() => {
@@ -445,7 +454,7 @@ export default function Dormitorios() {
         <>
           <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             {['Baja', 'Alta'].map(p => (
-              <button key={p} onClick={() => setPlanta(p)}
+              <button key={p} onClick={() => { setPlanta(p); setEditMode(false); setLocalPositions({}); setDragRoom(null) }}
                 style={{ padding: '8px 24px', borderRadius: 8, border: 'none', fontWeight: 600, fontSize: 14,
                   background: planta === p ? C.navy : C.g100, color: planta === p ? '#fff' : C.g600, cursor: 'pointer' }}>
                 Planta {p}
@@ -503,48 +512,191 @@ export default function Dormitorios() {
             </div>
           </div>
 
-          <div style={{ background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 1px 6px rgba(0,0,0,0.06)', overflowX: 'auto' }}>
-            <h3 style={{ fontSize: 15, fontWeight: 600, color: C.navy, marginBottom: 12 }}>
-              Planta {planta} {planta === 'Baja' ? '— Mujeres + Hombres' : '— Hombres'}
-            </h3>
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', maxHeight: 400 }}>
-              {planta === 'Baja' && (
-                <>
-                  <rect x={0} y={0} width={680} height={svgH} rx={10} fill="#fdf2f8" opacity={0.4} />
-                  <text x={340} y={svgH - 6} textAnchor="middle" fontSize={11} fill={C.mujeres} fontWeight={600}>MUJERES</text>
-                  <rect x={688} y={0} width={svgW - 688} height={svgH} rx={10} fill="#eff6ff" opacity={0.4} />
-                  <text x={1060} y={svgH - 6} textAnchor="middle" fontSize={11} fill={C.hombres} fontWeight={600}>HOMBRES</text>
-                  <rect x={10} y={10} width={180} height={52} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={100} y={40} textAnchor="middle" fontSize={10} fill={C.g500}>BAÑOS MUJERES</text>
-                  <rect x={HX} y={HY1} width={50} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={HX + 25} y={HY1 + 20} textAnchor="middle" fontSize={8} fill={C.g500}>CTO.</text>
-                  <text x={HX + 25} y={HY1 + 32} textAnchor="middle" fontSize={7} fill={C.g500}>ELÉCT.</text>
-                  <rect x={HX} y={HY2} width={LAVW} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={HX + LAVW / 2} y={HY2 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>LAVANDERÍA</text>
-                  <rect x={HRX + HS * 5 + RW + 10} y={HY1} width={HS * 2} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={HRX + HS * 5 + RW + 10 + HS} y={HY1 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS HOMBRES</text>
-                </>
-              )}
-              {planta === 'Alta' && (
-                <>
-                  <rect x={0} y={0} width={svgW} height={svgH} rx={10} fill="#eff6ff" opacity={0.3} />
-                  <rect x={10} y={AY1} width={140} height={AY2 + RH - AY1} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={80} y={AY1 + (AY2 + RH - AY1) / 2 - 6} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS</text>
-                  <text x={80} y={AY1 + (AY2 + RH - AY1) / 2 + 6} textAnchor="middle" fontSize={9} fill={C.g500}>HOMBRES</text>
-                  <rect x={ALX + HS * 6 + RW + 8} y={AY1} width={120} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={ALX + HS * 6 + RW + 68} y={AY1 + 22} textAnchor="middle" fontSize={8} fill={C.g500}>BODEGA /</text>
-                  <text x={ALX + HS * 6 + RW + 68} y={AY1 + 34} textAnchor="middle" fontSize={8} fill={C.g500}>SNK</text>
-                  <rect x={ALX + HS * 6 + RW + 8} y={AY2} width={120} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={ALX + HS * 6 + RW + 68} y={AY2 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>ESCALERAS</text>
-                  <rect x={ARX + HS * 8 + RW + 10} y={AY1} width={120} height={AY2 + RH - AY1} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
-                  <text x={ARX + HS * 8 + RW + 70} y={AY1 + (AY2 + RH - AY1) / 2 - 6} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS</text>
-                  <text x={ARX + HS * 8 + RW + 70} y={AY1 + (AY2 + RH - AY1) / 2 + 6} textAnchor="middle" fontSize={9} fill={C.g500}>HOMBRES</text>
-                  <text x={ALX + HS * 3} y={svgH - 4} textAnchor="middle" fontSize={10} fill={C.hombres} fontWeight={600}>ALA IZQUIERDA (H-21 a H-30)</text>
-                  <text x={ARX + HS * 4} y={svgH - 4} textAnchor="middle" fontSize={10} fill={C.hombres} fontWeight={600}>ALA DERECHA (H-31 a H-46)</text>
-                </>
-              )}
-              {plantaRooms.map(r => renderRoom(r))}
-            </svg>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, color: C.navy, margin: 0 }}>
+                Planta {planta} {planta === 'Baja' ? '— Mujeres + Hombres' : '— Hombres'}
+              </h3>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {editMode && (
+                  <>
+                    <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const reader = new FileReader()
+                      reader.onload = async (ev) => {
+                        const base64 = ev.target.result
+                        try {
+                          await savePlanoDormitorio(planta, base64)
+                          setPlanos(prev => ({ ...prev, [planta]: base64 }))
+                        } catch (err) { alert('Error al subir imagen: ' + err.message) }
+                      }
+                      reader.readAsDataURL(file)
+                      e.target.value = ''
+                    }} />
+                    <button onClick={() => fileInputRef.current?.click()}
+                      style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.g600, cursor: 'pointer' }}>
+                      {planos[planta] ? 'Cambiar imagen' : 'Subir plano'}
+                    </button>
+                    {planos[planta] && (
+                      <button onClick={async () => {
+                        if (!window.confirm('¿Eliminar la imagen del plano?')) return
+                        try {
+                          await deletePlanoDormitorio(planta)
+                          setPlanos(prev => { const p = { ...prev }; delete p[planta]; return p })
+                        } catch (err) { alert('Error: ' + err.message) }
+                      }}
+                        style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.mantenimiento}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.mantenimiento, cursor: 'pointer' }}>
+                        Quitar imagen
+                      </button>
+                    )}
+                    <button onClick={async () => {
+                      const posiciones = Object.entries(localPositions).map(([codigo, pos]) => {
+                        const d = dormMap[codigo]
+                        return d ? { DormitorioId: d.DormitorioId, PosX: pos.x, PosY: pos.y } : null
+                      }).filter(Boolean)
+                      if (posiciones.length > 0) {
+                        try { await savePosicionesDormitorios(posiciones) } catch (err) { alert('Error al guardar: ' + err.message) }
+                      }
+                      setEditMode(false)
+                      load()
+                    }}
+                      style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: C.disponible, fontSize: 12, fontWeight: 700, color: '#fff', cursor: 'pointer' }}>
+                      Guardar plano
+                    </button>
+                    <button onClick={() => { setEditMode(false); setLocalPositions({}) }}
+                      style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.g600, cursor: 'pointer' }}>
+                      Cancelar
+                    </button>
+                  </>
+                )}
+                {!editMode && (
+                  <button onClick={() => {
+                    const pos = {}
+                    plantaRooms.forEach((r, i) => {
+                      const d = dormMap[r.codigo]
+                      if (d && d.PosX != null && d.PosY != null) {
+                        pos[r.codigo] = { x: d.PosX, y: d.PosY }
+                      } else {
+                        const cols = 8
+                        const col = i % cols
+                        const row = Math.floor(i / cols)
+                        pos[r.codigo] = { x: 10 + col * (80 / cols), y: 10 + row * 20 }
+                      }
+                    })
+                    setLocalPositions(pos)
+                    setEditMode(true)
+                  }}
+                    style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.navy, cursor: 'pointer' }}>
+                    Editar plano
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Plano interactivo con imagen de fondo */}
+            {planos[planta] ? (
+              <div ref={planoRef}
+                style={{ position: 'relative', width: '100%', overflow: 'hidden', borderRadius: 8, border: editMode ? `2px dashed ${C.accent || '#2563eb'}` : '1px solid #e5e7eb' }}
+                onMouseMove={editMode && dragRoom ? (e) => {
+                  const rect = planoRef.current.getBoundingClientRect()
+                  const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
+                  const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
+                  setLocalPositions(prev => ({ ...prev, [dragRoom]: { x, y } }))
+                } : undefined}
+                onMouseUp={() => setDragRoom(null)}
+                onMouseLeave={() => setDragRoom(null)}>
+                <img src={planos[planta]} alt={`Plano ${planta}`} style={{ width: '100%', display: 'block', userSelect: 'none', pointerEvents: 'none' }} draggable={false} />
+                {plantaRooms.map(r => {
+                  const d = dormMap[r.codigo]
+                  if (!d) return null
+                  const ocu = d.OcupantesActuales || 0
+                  const color = estadoColor(d.Estado, ocu, d.Capacidad)
+                  const label = estadoLabel(d.Estado, ocu, d.Capacidad)
+                  const matchesFiltro = filtroEstado === 'Todos' ||
+                    (filtroEstado === 'Disponible' && label === 'Disponible') ||
+                    (filtroEstado === 'Ocupada' && (label === 'Ocupada' || label === 'Parcial')) ||
+                    (filtroEstado === 'Mantenimiento' && label === 'Mantenimiento')
+                  const num = r.codigo.split('-').pop()
+                  const isM = r.codigo.startsWith('DR-M')
+                  const pos = localPositions[r.codigo] || (d.PosX != null ? { x: d.PosX, y: d.PosY } : null)
+                  if (!pos && !editMode) return null
+                  const left = pos ? pos.x : 50
+                  const top = pos ? pos.y : 50
+                  return (
+                    <div key={r.codigo}
+                      onMouseDown={editMode ? (e) => { e.preventDefault(); setDragRoom(r.codigo) } : undefined}
+                      onClick={!editMode ? () => handleRoomClick(r.codigo) : undefined}
+                      style={{
+                        position: 'absolute', left: `${left}%`, top: `${top}%`, transform: 'translate(-50%, -50%)',
+                        width: 52, minHeight: 40, borderRadius: 6, background: color,
+                        border: `2px solid ${isM ? C.mujeres : C.hombres}`,
+                        opacity: matchesFiltro ? 1 : 0.2, cursor: editMode ? 'grab' : 'pointer',
+                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                        padding: '4px 2px', userSelect: 'none', zIndex: dragRoom === r.codigo ? 100 : 1,
+                        boxShadow: dragRoom === r.codigo ? '0 4px 12px rgba(0,0,0,0.3)' : '0 1px 3px rgba(0,0,0,0.2)',
+                        transition: dragRoom === r.codigo ? 'none' : 'box-shadow 0.15s',
+                      }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{isM ? 'M' : 'H'}-{num}</div>
+                      <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.2 }}>{ocu}/{d.Capacidad}</div>
+                    </div>
+                  )
+                })}
+                {editMode && !Object.keys(localPositions).length && (
+                  <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                    <div style={{ background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '12px 24px', borderRadius: 8, fontSize: 14, fontWeight: 600 }}>
+                      Arrastra las habitaciones a su posición en el plano
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', maxHeight: 400 }}>
+                  {planta === 'Baja' && (
+                    <>
+                      <rect x={0} y={0} width={680} height={svgH} rx={10} fill="#fdf2f8" opacity={0.4} />
+                      <text x={340} y={svgH - 6} textAnchor="middle" fontSize={11} fill={C.mujeres} fontWeight={600}>MUJERES</text>
+                      <rect x={688} y={0} width={svgW - 688} height={svgH} rx={10} fill="#eff6ff" opacity={0.4} />
+                      <text x={1060} y={svgH - 6} textAnchor="middle" fontSize={11} fill={C.hombres} fontWeight={600}>HOMBRES</text>
+                      <rect x={10} y={10} width={180} height={52} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={100} y={40} textAnchor="middle" fontSize={10} fill={C.g500}>BAÑOS MUJERES</text>
+                      <rect x={HX} y={HY1} width={50} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={HX + 25} y={HY1 + 20} textAnchor="middle" fontSize={8} fill={C.g500}>CTO.</text>
+                      <text x={HX + 25} y={HY1 + 32} textAnchor="middle" fontSize={7} fill={C.g500}>ELÉCT.</text>
+                      <rect x={HX} y={HY2} width={LAVW} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={HX + LAVW / 2} y={HY2 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>LAVANDERÍA</text>
+                      <rect x={HRX + HS * 5 + RW + 10} y={HY1} width={HS * 2} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={HRX + HS * 5 + RW + 10 + HS} y={HY1 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS HOMBRES</text>
+                    </>
+                  )}
+                  {planta === 'Alta' && (
+                    <>
+                      <rect x={0} y={0} width={svgW} height={svgH} rx={10} fill="#eff6ff" opacity={0.3} />
+                      <rect x={10} y={AY1} width={140} height={AY2 + RH - AY1} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={80} y={AY1 + (AY2 + RH - AY1) / 2 - 6} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS</text>
+                      <text x={80} y={AY1 + (AY2 + RH - AY1) / 2 + 6} textAnchor="middle" fontSize={9} fill={C.g500}>HOMBRES</text>
+                      <rect x={ALX + HS * 6 + RW + 8} y={AY1} width={120} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={ALX + HS * 6 + RW + 68} y={AY1 + 22} textAnchor="middle" fontSize={8} fill={C.g500}>BODEGA /</text>
+                      <text x={ALX + HS * 6 + RW + 68} y={AY1 + 34} textAnchor="middle" fontSize={8} fill={C.g500}>SNK</text>
+                      <rect x={ALX + HS * 6 + RW + 8} y={AY2} width={120} height={RH} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={ALX + HS * 6 + RW + 68} y={AY2 + 30} textAnchor="middle" fontSize={9} fill={C.g500}>ESCALERAS</text>
+                      <rect x={ARX + HS * 8 + RW + 10} y={AY1} width={120} height={AY2 + RH - AY1} rx={6} fill={C.g100} stroke={C.g200} strokeWidth={1} />
+                      <text x={ARX + HS * 8 + RW + 70} y={AY1 + (AY2 + RH - AY1) / 2 - 6} textAnchor="middle" fontSize={9} fill={C.g500}>BAÑOS</text>
+                      <text x={ARX + HS * 8 + RW + 70} y={AY1 + (AY2 + RH - AY1) / 2 + 6} textAnchor="middle" fontSize={9} fill={C.g500}>HOMBRES</text>
+                      <text x={ALX + HS * 3} y={svgH - 4} textAnchor="middle" fontSize={10} fill={C.hombres} fontWeight={600}>ALA IZQUIERDA (H-21 a H-30)</text>
+                      <text x={ARX + HS * 4} y={svgH - 4} textAnchor="middle" fontSize={10} fill={C.hombres} fontWeight={600}>ALA DERECHA (H-31 a H-46)</text>
+                    </>
+                  )}
+                  {plantaRooms.map(r => renderRoom(r))}
+                </svg>
+                {editMode && (
+                  <p style={{ textAlign: 'center', color: C.g400, fontSize: 13, marginTop: 8 }}>
+                    Sube una imagen de plano para habilitar el modo interactivo
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

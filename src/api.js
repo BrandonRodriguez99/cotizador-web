@@ -890,3 +890,7 @@ export function getEmpresasOperadores() { return fetchJson('dormitorios/empresas
 export function getDetalleAlumno(matricula) { return fetchJson(`dormitorios/detalle-alumno?matricula=${encodeURIComponent(matricula)}`, { headers: authHeaders() }) }
 export function getDetalleOperador(matricula) { return fetchJson(`dormitorios/detalle-operador?matricula=${encodeURIComponent(matricula)}`, { headers: authHeaders() }) }
 export function getEstadisticasDormitorios(dias = 30) { return fetchJson(`dormitorios/estadisticas?dias=${dias}`, { headers: authHeaders() }) }
+export function getPlanosDormitorios() { return fetchJson('dormitorios/planos', { headers: authHeaders() }) }
+export function savePlanoDormitorio(planta, imagen) { return fetchJson(`dormitorios/planos/${encodeURIComponent(planta)}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ imagen }) }) }
+export function deletePlanoDormitorio(planta) { return fetchJson(`dormitorios/planos/${encodeURIComponent(planta)}`, { method: 'DELETE', headers: authHeaders() }) }
+export function savePosicionesDormitorios(posiciones) { return fetchJson('dormitorios/posiciones', { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ posiciones }) }) }
