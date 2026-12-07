@@ -170,6 +170,8 @@ export default function Dormitorios() {
   const [planesEstancia, setPlanesEstancia] = useState([])
   const [planSeleccionado, setPlanSeleccionado] = useState('')
 
+  const [checkinResult, setCheckinResult] = useState(null)
+
   // Cronograma
   const [cronograma, setCronograma] = useState([])
   const [cronoLoading, setCronoLoading] = useState(false)
@@ -303,7 +305,7 @@ export default function Dormitorios() {
   const handleCheckin = async (persona) => {
     if (!selected) return
     if (!planSeleccionado) { alert('Selecciona un plan de estancia'); return }
-    await checkinDormitorio(selected.DormitorioId, { ...persona, TipoOcupante: tipoCheckin === 'alumno' ? 'Alumno' : 'Operador', PlanEstanciaId: parseInt(planSeleccionado) })
+    const result = await checkinDormitorio(selected.DormitorioId, { ...persona, TipoOcupante: tipoCheckin === 'alumno' ? 'Alumno' : 'Operador', PlanEstanciaId: parseInt(planSeleccionado) })
     if (tipoCheckin === 'alumno') {
       setResultados(prev => prev.filter(a => a.Id !== persona.Id))
     } else {
@@ -312,7 +314,7 @@ export default function Dormitorios() {
     setBusqueda('')
     setBusqOperador('')
     setShowCheckin(false)
-    setShowModal(false)
+    setCheckinResult(result)
     load()
   }
 
@@ -1386,7 +1388,7 @@ export default function Dormitorios() {
                     background: C.g50, borderRadius: 8, padding: '8px 12px', marginBottom: 6 }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: C.g800 }}>{o.NombreCompleto}</div>
-                      <div style={{ fontSize: 11, color: C.g500 }}>{o.Matricula} · {o.Empresa || '-'} · Desde {fmtFecha(o.FechaCheckIn)}</div>
+                      <div style={{ fontSize: 11, color: C.g500 }}>{o.Matricula} · {o.Empresa || '-'} · Cama {o.Cama || '?'} · Desde {fmtFecha(o.FechaCheckIn)}{o.FechaFinEstancia ? ` → ${fmtFecha(o.FechaFinEstancia)}` : ''}</div>
                     </div>
                     <button onClick={() => handleCheckout(o)}
                       style={{ background: C.mantenimiento, color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
@@ -1610,6 +1612,41 @@ export default function Dormitorios() {
                 </div>
               )
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Modal confirmación check-in con kit */}
+      {checkinResult && checkinResult.kit && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '95%', maxWidth: 440 }}>
+            <div style={{ textAlign: 'center', marginBottom: 16 }}>
+              <div style={{ fontSize: 36, marginBottom: 8 }}>✓</div>
+              <h3 style={{ margin: '0 0 4px', fontSize: 18, color: C.disponible }}>Check-in exitoso</h3>
+              <p style={{ margin: 0, fontSize: 13, color: C.g500 }}>{checkinResult.NombreCompleto} — Cama {checkinResult.Cama}</p>
+              {checkinResult.FechaFinEstancia && <p style={{ margin: '4px 0 0', fontSize: 12, color: C.g400 }}>Estancia hasta: {fmtFecha(checkinResult.FechaFinEstancia)}</p>}
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Kit de ropa de cama entregado</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead><tr style={{ background: C.g50 }}>
+                  <th style={{ ...thS }}>Pieza</th>
+                  <th style={{ ...thS, textAlign: 'center' }}>Cantidad</th>
+                </tr></thead>
+                <tbody>
+                  {checkinResult.kit.map(k => (
+                    <tr key={k.KitId} style={{ borderBottom: `1px solid ${C.g100}` }}>
+                      <td style={{ ...tdS }}>{k.Pieza}</td>
+                      <td style={{ ...tdS, textAlign: 'center' }}>{k.CantidadEntregada}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button onClick={() => { setCheckinResult(null); setShowModal(false) }}
+              style={{ width: '100%', background: C.navy, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 0', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              Aceptar
+            </button>
           </div>
         </div>
       )}
