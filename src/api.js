@@ -880,7 +880,7 @@ export function updateDormitorio(id, data) { return fetchJson(`dormitorios/${id}
 export function deleteDormitorio(id) { return fetchJson(`dormitorios/${id}`, { method: 'DELETE', headers: authHeaders() }) }
 export function seedDormitorios() { return fetchJson('dormitorios/seed', { method: 'POST', headers: authHeaders() }) }
 export function checkinDormitorio(id, data) { return fetchJson(`dormitorios/${id}/checkin`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) }) }
-export function checkoutDormitorio(ocupanteId) { return fetchJson(`dormitorios/checkout/${ocupanteId}`, { method: 'POST', headers: authHeaders() }) }
+export function checkoutDormitorio(ocupanteId, body = {}) { return fetchJson(`dormitorios/checkout/${ocupanteId}`, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
 export function getHistorialDormitorio(id) { return fetchJson(`dormitorios/${id}/historial`, { headers: authHeaders() }) }
 export function buscarAlumnosDormitorio(q, generacion) { const params = new URLSearchParams(); if (q) params.set('q', q); if (generacion) params.set('generacion', generacion); return fetchJson(`dormitorios/buscar-alumnos?${params}`, { headers: authHeaders() }) }
 export function getGeneracionesDormitorio() { return fetchJson('dormitorios/generaciones', { headers: authHeaders() }) }
@@ -899,3 +899,4 @@ export function createPlanEstancia(data) { return fetchJson('dormitorios/planes-
 export function updatePlanEstancia(id, data) { return fetchJson(`dormitorios/planes-estancia/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
 export function deletePlanEstancia(id) { return fetchJson(`dormitorios/planes-estancia/${id}`, { method: 'DELETE', headers: authHeaders() }) }
 export function getCronogramaDormitorios(fecha) { const params = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/cronograma${params}`, { headers: authHeaders() }) }
+export function getKitRopaCama(ocupanteId) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { headers: authHeaders() }) }

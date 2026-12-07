@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -178,7 +178,15 @@ export default function Dormitorios() {
   })
   const [cronoPlanta, setCronoPlanta] = useState('')
   const [showPlanesConfig, setShowPlanesConfig] = useState(false)
-  const [nuevoPlan, setNuevoPlan] = useState({ Nombre: '', DuracionSemanas: '' })
+  const [nuevoPlan, setNuevoPlan] = useState({ Nombre: '', DuracionDias: '' })
+
+  // Check-out con inspección
+  const [checkoutOcupante, setCheckoutOcupante] = useState(null)
+  const [checkoutKit, setCheckoutKit] = useState([])
+  const [checkoutInsp, setCheckoutInsp] = useState({
+    InspeccionCama: 'Sin daños', InspeccionMuebles: 'Sin daños', InspeccionInfraestructura: 'Sin daños',
+    SinPertenencias: true, LimpiezaFinalizada: true, ObservacionesSalida: ''
+  })
 
   const load = useCallback(async () => {
     try {
@@ -308,9 +316,22 @@ export default function Dormitorios() {
     load()
   }
 
-  const handleCheckout = async (ocupanteId) => {
-    if (!window.confirm('¿Confirmar check-out de este ocupante?')) return
-    await checkoutDormitorio(ocupanteId)
+  const handleCheckout = async (ocupante) => {
+    setCheckoutOcupante(ocupante)
+    setCheckoutInsp({ InspeccionCama: 'Sin daños', InspeccionMuebles: 'Sin daños', InspeccionInfraestructura: 'Sin daños', SinPertenencias: true, LimpiezaFinalizada: true, ObservacionesSalida: '' })
+    try {
+      const kit = await getKitRopaCama(ocupante.OcupanteId)
+      setCheckoutKit(kit.map(k => ({ ...k, CantidadDevuelta: k.CantidadEntregada })))
+    } catch { setCheckoutKit([]) }
+  }
+
+  const confirmarCheckout = async () => {
+    if (!checkoutOcupante) return
+    await checkoutDormitorio(checkoutOcupante.OcupanteId, {
+      ...checkoutInsp,
+      kitDevuelto: checkoutKit.map(k => ({ KitId: k.KitId, CantidadDevuelta: k.CantidadDevuelta }))
+    })
+    setCheckoutOcupante(null)
     setShowModal(false)
     load()
   }
@@ -885,7 +906,7 @@ export default function Dormitorios() {
                   {planesEstancia.map(p => (
                     <div key={p.PlanEstanciaId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: '#fff', border: `1px solid ${C.g200}`, fontSize: 13 }}>
                       <span style={{ fontWeight: 600 }}>{p.Nombre}</span>
-                      <span style={{ color: C.g400 }}>({p.DuracionSemanas} sem.)</span>
+                      <span style={{ color: C.g400 }}>({p.DuracionDias}d)</span>
                       <button onClick={async () => {
                         if (!window.confirm(`¿Eliminar plan "${p.Nombre}"?`)) return
                         await deletePlanEstancia(p.PlanEstanciaId)
@@ -897,13 +918,13 @@ export default function Dormitorios() {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input value={nuevoPlan.Nombre} onChange={e => setNuevoPlan(p => ({ ...p, Nombre: e.target.value }))}
                     placeholder="Nombre (ej: 3 semanas)" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, flex: 1 }} />
-                  <input type="number" value={nuevoPlan.DuracionSemanas} onChange={e => setNuevoPlan(p => ({ ...p, DuracionSemanas: e.target.value }))}
-                    placeholder="Semanas" min="1" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, width: 80 }} />
+                  <input type="number" value={nuevoPlan.DuracionDias} onChange={e => setNuevoPlan(p => ({ ...p, DuracionDias: e.target.value }))}
+                    placeholder="Días" min="1" style={{ padding: '6px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, width: 80 }} />
                   <button onClick={async () => {
-                    if (!nuevoPlan.Nombre || !nuevoPlan.DuracionSemanas) return
-                    const created = await createPlanEstancia({ Nombre: nuevoPlan.Nombre, DuracionSemanas: parseInt(nuevoPlan.DuracionSemanas) })
+                    if (!nuevoPlan.Nombre || !nuevoPlan.DuracionDias) return
+                    const created = await createPlanEstancia({ Nombre: nuevoPlan.Nombre, DuracionDias: parseInt(nuevoPlan.DuracionDias) })
                     setPlanesEstancia(prev => [...prev, created])
-                    setNuevoPlan({ Nombre: '', DuracionSemanas: '' })
+                    setNuevoPlan({ Nombre: '', DuracionDias: '' })
                   }} style={{ padding: '6px 16px', borderRadius: 6, background: C.navy, color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Agregar</button>
                 </div>
               </div>
@@ -1360,7 +1381,7 @@ export default function Dormitorios() {
                       <div style={{ fontSize: 13, fontWeight: 600, color: C.g800 }}>{o.NombreCompleto}</div>
                       <div style={{ fontSize: 11, color: C.g500 }}>{o.Matricula} · {o.Empresa || '-'} · Desde {fmtFecha(o.FechaCheckIn)}</div>
                     </div>
-                    <button onClick={() => handleCheckout(o.OcupanteId)}
+                    <button onClick={() => handleCheckout(o)}
                       style={{ background: C.mantenimiento, color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                       Check-out
                     </button>
@@ -1398,7 +1419,7 @@ export default function Dormitorios() {
                   <select value={planSeleccionado} onChange={e => setPlanSeleccionado(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${C.g200}`, fontSize: 13, background: '#fff' }}>
                     <option value="">— Seleccionar plan —</option>
-                    {planesEstancia.map(p => <option key={p.PlanEstanciaId} value={p.PlanEstanciaId}>{p.Nombre} ({p.DuracionSemanas} sem.)</option>)}
+                    {planesEstancia.map(p => <option key={p.PlanEstanciaId} value={p.PlanEstanciaId}>{p.Nombre} ({p.DuracionDias}d)</option>)}
                   </select>
                 </div>
                 {/* Toggle tipo */}
@@ -1582,6 +1603,91 @@ export default function Dormitorios() {
                 </div>
               )
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de inspección check-out */}
+      {checkoutOcupante && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '95%', maxWidth: 540, maxHeight: '90vh', overflow: 'auto' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>Check-out: {checkoutOcupante.NombreCompleto}</h3>
+            <p style={{ margin: '0 0 16px', fontSize: 12, color: C.g500 }}>{checkoutOcupante.Matricula} · Hab. {checkoutOcupante.CodigoHabitacion || ''}</p>
+
+            {/* Kit de ropa de cama */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Devolución de kit de ropa de cama</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead><tr style={{ background: C.g50 }}>
+                  <th style={{ ...thS }}>Pieza</th>
+                  <th style={{ ...thS, textAlign: 'center' }}>Entregadas</th>
+                  <th style={{ ...thS, textAlign: 'center' }}>Devueltas</th>
+                </tr></thead>
+                <tbody>
+                  {checkoutKit.map((k, i) => (
+                    <tr key={k.KitId} style={{ borderBottom: `1px solid ${C.g100}` }}>
+                      <td style={{ ...tdS }}>{k.Pieza}</td>
+                      <td style={{ ...tdS, textAlign: 'center' }}>{k.CantidadEntregada}</td>
+                      <td style={{ ...tdS, textAlign: 'center' }}>
+                        <input type="number" min={0} max={k.CantidadEntregada} value={k.CantidadDevuelta}
+                          onChange={e => { const v = [...checkoutKit]; v[i] = { ...v[i], CantidadDevuelta: parseInt(e.target.value) || 0 }; setCheckoutKit(v) }}
+                          style={{ width: 50, textAlign: 'center', border: `1px solid ${C.g200}`, borderRadius: 4, padding: '2px 4px' }} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Inspección de habitación */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Inspección de habitación</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                {[['InspeccionCama', 'Cama'], ['InspeccionMuebles', 'Muebles'], ['InspeccionInfraestructura', 'Infraestructura']].map(([key, label]) => (
+                  <div key={key}>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>{label}</label>
+                    <select value={checkoutInsp[key]} onChange={e => setCheckoutInsp(p => ({ ...p, [key]: e.target.value }))}
+                      style={{ width: '100%', padding: '6px 8px', border: `1px solid ${C.g200}`, borderRadius: 6, fontSize: 12 }}>
+                      <option>Sin daños</option>
+                      <option>Daño leve</option>
+                      <option>Daño moderado</option>
+                      <option>Daño severo</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Verificación de limpieza */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Verificación de limpieza</div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={checkoutInsp.SinPertenencias} onChange={e => setCheckoutInsp(p => ({ ...p, SinPertenencias: e.target.checked }))} />
+                Sin pertenencias personales
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+                <input type="checkbox" checked={checkoutInsp.LimpiezaFinalizada} onChange={e => setCheckoutInsp(p => ({ ...p, LimpiezaFinalizada: e.target.checked }))} />
+                Limpieza finalizada
+              </label>
+            </div>
+
+            {/* Observaciones */}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Observaciones de salida</label>
+              <textarea value={checkoutInsp.ObservacionesSalida} onChange={e => setCheckoutInsp(p => ({ ...p, ObservacionesSalida: e.target.value }))}
+                rows={3} style={{ width: '100%', border: `1px solid ${C.g200}`, borderRadius: 6, padding: '8px 10px', fontSize: 12, resize: 'vertical' }} />
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button onClick={() => setCheckoutOcupante(null)}
+                style={{ background: C.g100, color: C.g700, border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                Cancelar
+              </button>
+              <button onClick={confirmarCheckout}
+                style={{ background: C.mantenimiento, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                Confirmar Check-out
+              </button>
+            </div>
           </div>
         </div>
       )}
