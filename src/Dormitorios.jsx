@@ -156,7 +156,9 @@ export default function Dormitorios() {
   const [planos, setPlanos] = useState({})
   const [editMode, setEditMode] = useState(false)
   const [dragRoom, setDragRoom] = useState(null)
+  const [resizeRoom, setResizeRoom] = useState(null)
   const [localPositions, setLocalPositions] = useState({})
+  const [localSizes, setLocalSizes] = useState({})
   const planoRef = useRef(null)
   const fileInputRef = useRef(null)
 
@@ -454,7 +456,7 @@ export default function Dormitorios() {
         <>
           <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             {['Baja', 'Alta'].map(p => (
-              <button key={p} onClick={() => { setPlanta(p); setEditMode(false); setLocalPositions({}); setDragRoom(null) }}
+              <button key={p} onClick={() => { setPlanta(p); setEditMode(false); setLocalPositions({}); setLocalSizes({}); setDragRoom(null); setResizeRoom(null) }}
                 style={{ padding: '8px 24px', borderRadius: 8, border: 'none', fontWeight: 600, fontSize: 14,
                   background: planta === p ? C.navy : C.g100, color: planta === p ? '#fff' : C.g600, cursor: 'pointer' }}>
                 Planta {p}
@@ -553,7 +555,8 @@ export default function Dormitorios() {
                     <button onClick={async () => {
                       const posiciones = Object.entries(localPositions).map(([codigo, pos]) => {
                         const d = dormMap[codigo]
-                        return d ? { DormitorioId: d.DormitorioId, PosX: pos.x, PosY: pos.y } : null
+                        const sz = localSizes[codigo]
+                        return d ? { DormitorioId: d.DormitorioId, PosX: pos.x, PosY: pos.y, SizeW: sz?.w ?? null, SizeH: sz?.h ?? null } : null
                       }).filter(Boolean)
                       if (posiciones.length > 0) {
                         try { await savePosicionesDormitorios(posiciones) } catch (err) { alert('Error al guardar: ' + err.message) }
@@ -564,7 +567,7 @@ export default function Dormitorios() {
                       style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: C.disponible, fontSize: 12, fontWeight: 700, color: '#fff', cursor: 'pointer' }}>
                       Guardar plano
                     </button>
-                    <button onClick={() => { setEditMode(false); setLocalPositions({}) }}
+                    <button onClick={() => { setEditMode(false); setLocalPositions({}); setLocalSizes({}); setResizeRoom(null) }}
                       style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.g600, cursor: 'pointer' }}>
                       Cancelar
                     </button>
@@ -573,6 +576,7 @@ export default function Dormitorios() {
                 {!editMode && (
                   <button onClick={() => {
                     const pos = {}
+                    const sizes = {}
                     plantaRooms.forEach((r, i) => {
                       const d = dormMap[r.codigo]
                       if (d && d.PosX != null && d.PosY != null) {
@@ -583,8 +587,12 @@ export default function Dormitorios() {
                         const row = Math.floor(i / cols)
                         pos[r.codigo] = { x: 10 + col * (80 / cols), y: 10 + row * 20 }
                       }
+                      if (d && d.SizeW != null && d.SizeH != null) {
+                        sizes[r.codigo] = { w: d.SizeW, h: d.SizeH }
+                      }
                     })
                     setLocalPositions(pos)
+                    setLocalSizes(sizes)
                     setEditMode(true)
                   }}
                     style={{ padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, fontWeight: 600, color: C.navy, cursor: 'pointer' }}>
@@ -598,14 +606,27 @@ export default function Dormitorios() {
             {planos[planta] ? (
               <div ref={planoRef}
                 style={{ position: 'relative', width: '100%', overflow: 'hidden', borderRadius: 8, border: editMode ? `2px dashed ${C.accent || '#2563eb'}` : '1px solid #e5e7eb' }}
-                onMouseMove={editMode && dragRoom ? (e) => {
+                onMouseMove={editMode ? (e) => {
                   const rect = planoRef.current.getBoundingClientRect()
-                  const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
-                  const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
-                  setLocalPositions(prev => ({ ...prev, [dragRoom]: { x, y } }))
+                  const pxToPercX = (px) => (px / rect.width) * 100
+                  const pxToPercY = (px) => (px / rect.height) * 100
+                  if (resizeRoom) {
+                    const curX = pxToPercX(e.clientX - rect.left)
+                    const curY = pxToPercY(e.clientY - rect.top)
+                    const pos = localPositions[resizeRoom]
+                    if (pos) {
+                      const w = Math.max(2, (curX - pos.x) * 2)
+                      const h = Math.max(1.5, (curY - pos.y) * 2)
+                      setLocalSizes(prev => ({ ...prev, [resizeRoom]: { w, h } }))
+                    }
+                  } else if (dragRoom) {
+                    const x = Math.max(0, Math.min(100, pxToPercX(e.clientX - rect.left)))
+                    const y = Math.max(0, Math.min(100, pxToPercY(e.clientY - rect.top)))
+                    setLocalPositions(prev => ({ ...prev, [dragRoom]: { x, y } }))
+                  }
                 } : undefined}
-                onMouseUp={() => setDragRoom(null)}
-                onMouseLeave={() => setDragRoom(null)}>
+                onMouseUp={() => { setDragRoom(null); setResizeRoom(null) }}
+                onMouseLeave={() => { setDragRoom(null); setResizeRoom(null) }}>
                 <img src={planos[planta]} alt={`Plano ${planta}`} style={{ width: '100%', display: 'block', userSelect: 'none', pointerEvents: 'none' }} draggable={false} />
                 {plantaRooms.map(r => {
                   const d = dormMap[r.codigo]
@@ -623,22 +644,31 @@ export default function Dormitorios() {
                   if (!pos && !editMode) return null
                   const left = pos ? pos.x : 50
                   const top = pos ? pos.y : 50
+                  const sz = localSizes[r.codigo] || (d.SizeW != null ? { w: d.SizeW, h: d.SizeH } : null)
+                  const roomW = sz ? `${sz.w}%` : '52px'
+                  const roomH = sz ? `${sz.h}%` : '40px'
+                  const isActive = dragRoom === r.codigo || resizeRoom === r.codigo
                   return (
                     <div key={r.codigo}
                       onMouseDown={editMode ? (e) => { e.preventDefault(); setDragRoom(r.codigo) } : undefined}
                       onClick={!editMode ? () => handleRoomClick(r.codigo) : undefined}
                       style={{
                         position: 'absolute', left: `${left}%`, top: `${top}%`, transform: 'translate(-50%, -50%)',
-                        width: 52, minHeight: 40, borderRadius: 6, background: color,
+                        width: roomW, height: roomH, minWidth: 36, minHeight: 28, borderRadius: 6, background: color,
                         border: `2px solid ${isM ? C.mujeres : C.hombres}`,
                         opacity: matchesFiltro ? 1 : 0.2, cursor: editMode ? 'grab' : 'pointer',
                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                        padding: '4px 2px', userSelect: 'none', zIndex: dragRoom === r.codigo ? 100 : 1,
-                        boxShadow: dragRoom === r.codigo ? '0 4px 12px rgba(0,0,0,0.3)' : '0 1px 3px rgba(0,0,0,0.2)',
-                        transition: dragRoom === r.codigo ? 'none' : 'box-shadow 0.15s',
+                        padding: '2px', userSelect: 'none', zIndex: isActive ? 100 : 1,
+                        boxShadow: isActive ? '0 4px 12px rgba(0,0,0,0.3)' : '0 1px 3px rgba(0,0,0,0.2)',
+                        transition: isActive ? 'none' : 'box-shadow 0.15s', overflow: 'hidden',
                       }}>
                       <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{isM ? 'M' : 'H'}-{num}</div>
                       <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', lineHeight: 1.2 }}>{ocu}/{d.Capacidad}</div>
+                      {editMode && (
+                        <div onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setResizeRoom(r.codigo) }}
+                          style={{ position: 'absolute', right: 0, bottom: 0, width: 10, height: 10,
+                            cursor: 'nwse-resize', background: 'rgba(255,255,255,0.7)', borderTopLeftRadius: 4 }} />
+                      )}
                     </div>
                   )
                 })}
