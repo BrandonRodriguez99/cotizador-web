@@ -1582,17 +1582,17 @@ export default function Dormitorios() {
 
                   {/* Kit de ropa de cama */}
                   {o.kit && o.kit.length > 0 && (
-                    <div style={{ background: '#faf5ff', borderRadius: 10, padding: 14, marginBottom: 16 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: '#7c3aed', marginBottom: 8 }}>Kit de ropa de cama</div>
+                    <div style={{ background: '#eff6ff', borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#2563eb', marginBottom: 8 }}>Kit de ropa de cama</div>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                        <thead><tr style={{ background: '#f3e8ff' }}>
-                          <th style={{ ...thS, color: '#7c3aed' }}>Pieza</th>
-                          <th style={{ ...thS, textAlign: 'center', color: '#7c3aed' }}>Entregadas</th>
-                          <th style={{ ...thS, textAlign: 'center', color: '#7c3aed' }}>Devueltas</th>
+                        <thead><tr style={{ background: '#dbeafe' }}>
+                          <th style={{ ...thS, color: '#2563eb' }}>Pieza</th>
+                          <th style={{ ...thS, textAlign: 'center', color: '#2563eb' }}>Entregadas</th>
+                          <th style={{ ...thS, textAlign: 'center', color: '#2563eb' }}>Devueltas</th>
                         </tr></thead>
                         <tbody>
                           {o.kit.map(k => (
-                            <tr key={k.KitId} style={{ borderBottom: '1px solid #ede9fe' }}>
+                            <tr key={k.KitId} style={{ borderBottom: '1px solid #bfdbfe' }}>
                               <td style={tdS}>{k.Pieza}</td>
                               <td style={{ ...tdS, textAlign: 'center' }}>{k.CantidadEntregada}</td>
                               <td style={{ ...tdS, textAlign: 'center', color: k.CantidadDevuelta != null ? (k.CantidadDevuelta < k.CantidadEntregada ? '#dc2626' : '#16a34a') : C.g400 }}>
