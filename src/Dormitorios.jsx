@@ -402,8 +402,11 @@ export default function Dormitorios() {
     try {
       const f = filtros || limpHistFiltros
       const data = await getLimpiezaHistorial(f)
-      setLimpHistorial(data)
-    } catch (e) { console.error(e) }
+      setLimpHistorial(data || { tareas: [], resumen: { Total: 0 }, porPersona: [], porHabitacion: [] })
+    } catch (e) {
+      console.error('Error historial limpieza:', e)
+      setLimpHistorial({ tareas: [], resumen: { Total: 0, Completadas: 0, Pendientes: 0, EnProgreso: 0 }, porPersona: [], porHabitacion: [] })
+    }
     setLimpHistLoading(false)
   }
 
@@ -1129,7 +1132,7 @@ export default function Dormitorios() {
             {/* Sub-tabs Programación / Historial */}
             <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: `2px solid ${C.g200}` }}>
               {[{ id: 'programacion', label: 'Programación' }, { id: 'historial', label: 'Historial de cumplimiento' }].map(t => (
-                <button key={t.id} onClick={() => { setLimpSubTab(t.id); if (t.id === 'historial' && !limpHistorial) cargarLimpiezaHistorial() }}
+                <button key={t.id} onClick={() => { setLimpSubTab(t.id); if (t.id === 'historial') cargarLimpiezaHistorial() }}
                   style={{ padding: '8px 20px', border: 'none', borderBottom: limpSubTab === t.id ? `3px solid ${C.navy}` : '3px solid transparent',
                     background: 'none', fontWeight: 600, fontSize: 13, cursor: 'pointer',
                     color: limpSubTab === t.id ? C.navy : C.g400, marginBottom: -2 }}>
