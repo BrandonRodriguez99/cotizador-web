@@ -166,6 +166,9 @@ export default function Dormitorios() {
   const planoRef = useRef(null)
   const fileInputRef = useRef(null)
 
+  const firmaCheckinRef = useRef(null)
+  const firmaCheckoutRef = useRef(null)
+
   // Planes de estancia
   const [planesEstancia, setPlanesEstancia] = useState([])
   const [planSeleccionado, setPlanSeleccionado] = useState('')
@@ -329,9 +332,11 @@ export default function Dormitorios() {
 
   const confirmarCheckout = async () => {
     if (!checkoutOcupante) return
+    const firma = getCanvasData(firmaCheckoutRef)
     await checkoutDormitorio(checkoutOcupante.OcupanteId, {
       ...checkoutInsp,
-      kitDevuelto: checkoutKit.map(k => ({ KitId: k.KitId, CantidadDevuelta: k.CantidadDevuelta }))
+      kitDevuelto: checkoutKit.map(k => ({ KitId: k.KitId, CantidadDevuelta: k.CantidadDevuelta })),
+      firmaCheckout: firma
     })
     setCheckoutOcupante(null)
     setShowModal(false)
@@ -1647,8 +1652,10 @@ export default function Dormitorios() {
                 ))}
               </tbody>
             </table>
+            <FirmaPad canvasRef={firmaCheckinRef} label="Firma del ocupante (conformidad)" />
             <button onClick={async () => {
-              await updateKitRopaCama(checkinResult.OcupanteId, checkinResult.kit.map(k => ({ KitId: k.KitId, CantidadEntregada: k.CantidadEntregada })))
+              const firma = getCanvasData(firmaCheckinRef)
+              await updateKitRopaCama(checkinResult.OcupanteId, checkinResult.kit.map(k => ({ KitId: k.KitId, CantidadEntregada: k.CantidadEntregada })), firma)
               setCheckinResult(null)
               setShowModal(false)
             }}
@@ -1730,6 +1737,8 @@ export default function Dormitorios() {
                 rows={3} style={{ width: '100%', border: `1px solid ${C.g200}`, borderRadius: 6, padding: '8px 10px', fontSize: 12, resize: 'vertical' }} />
             </div>
 
+            <FirmaPad canvasRef={firmaCheckoutRef} label="Firma del ocupante (conformidad de salida)" />
+
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button onClick={() => setCheckoutOcupante(null)}
                 style={{ background: C.g100, color: C.g700, border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
@@ -1754,6 +1763,59 @@ function InfoItem({ label, value }) {
       <div style={{ fontSize: 13, color: '#1f2937', fontWeight: 500 }}>{value || '-'}</div>
     </div>
   )
+}
+
+function FirmaPad({ canvasRef, label = 'Firma del ocupante' }) {
+  const drawing = useRef(false)
+  const setup = useCallback(canvas => {
+    if (!canvas) return
+    canvasRef.current = canvas
+    const ctx = canvas.getContext('2d')
+    ctx.lineWidth = 2
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#0B2341'
+    const getPos = e => {
+      const r = canvas.getBoundingClientRect()
+      const t = e.touches ? e.touches[0] : e
+      return [t.clientX - r.left, t.clientY - r.top]
+    }
+    const start = e => { e.preventDefault(); drawing.current = true; ctx.beginPath(); ctx.moveTo(...getPos(e)) }
+    const move = e => { if (!drawing.current) return; e.preventDefault(); ctx.lineTo(...getPos(e)); ctx.stroke() }
+    const end = () => { drawing.current = false }
+    canvas.addEventListener('mousedown', start)
+    canvas.addEventListener('mousemove', move)
+    canvas.addEventListener('mouseup', end)
+    canvas.addEventListener('mouseleave', end)
+    canvas.addEventListener('touchstart', start, { passive: false })
+    canvas.addEventListener('touchmove', move, { passive: false })
+    canvas.addEventListener('touchend', end)
+  }, [canvasRef])
+
+  const clear = () => {
+    const c = canvasRef.current
+    if (c) { const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height) }
+  }
+
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>{label}</div>
+        <button onClick={clear} type="button"
+          style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}>Limpiar</button>
+      </div>
+      <canvas ref={setup} width={400} height={120}
+        style={{ width: '100%', height: 120, border: '1px solid #e5e7eb', borderRadius: 8, background: '#fafafa', touchAction: 'none', cursor: 'crosshair' }} />
+    </div>
+  )
+}
+
+function getCanvasData(ref) {
+  if (!ref.current) return null
+  const c = ref.current
+  const ctx = c.getContext('2d')
+  const px = ctx.getImageData(0, 0, c.width, c.height).data
+  const empty = !px.some((v, i) => i % 4 === 3 && v > 0)
+  return empty ? null : c.toDataURL('image/png')
 }
 
 const thS = { padding: '8px 10px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#6b7280', whiteSpace: 'nowrap' }
