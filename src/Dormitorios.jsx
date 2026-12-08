@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -414,13 +414,15 @@ export default function Dormitorios() {
 
   const abrirDetalle = async (registro) => {
     setDetalleCargando(true)
-    setDetallePersona({ ...registro, _detalle: null })
+    setDetallePersona({ ...registro, _detalle: null, _ocupante: null })
     try {
-      const tipo = (registro.TipoOcupante || 'Alumno')
-      const data = tipo === 'Operador'
-        ? await getDetalleOperador(registro.Matricula)
-        : await getDetalleAlumno(registro.Matricula)
-      setDetallePersona(prev => ({ ...prev, _detalle: data }))
+      const [personaData, ocupanteData] = await Promise.all([
+        ((registro.TipoOcupante || 'Alumno') === 'Operador'
+          ? getDetalleOperador(registro.Matricula)
+          : getDetalleAlumno(registro.Matricula)).catch(() => null),
+        getDetalleOcupante(registro.OcupanteId).catch(() => null)
+      ])
+      setDetallePersona(prev => ({ ...prev, _detalle: personaData, _ocupante: ocupanteData }))
     } catch (e) { console.error(e) }
     setDetalleCargando(false)
   }
@@ -1560,6 +1562,89 @@ export default function Dormitorios() {
                 <InfoItem label="Check-out" value={detallePersona.FechaCheckOut ? fmtFecha(detallePersona.FechaCheckOut, true) : 'Hospedado actualmente'} />
               </div>
             </div>
+
+            {/* Detalle de estancia, kit, inspección y firmas */}
+            {detallePersona._ocupante && (() => {
+              const o = detallePersona._ocupante
+              return (
+                <>
+                  {/* Estancia */}
+                  <div style={{ background: '#f0fdf4', borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: '#16a34a', marginBottom: 8 }}>Estancia</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                      <InfoItem label="Cama" value={o.Cama ? `Cama ${o.Cama}` : '-'} />
+                      <InfoItem label="Plan" value={o.PlanNombre || '-'} />
+                      <InfoItem label="Duración" value={o.PlanSemanas ? `${o.PlanSemanas} semanas` : o.PlanDias ? `${o.PlanDias} días` : '-'} />
+                      <InfoItem label="Fin estancia" value={o.FechaFinEstancia ? fmtFecha(o.FechaFinEstancia) : '-'} />
+                      <InfoItem label="Observaciones entrada" value={o.Observaciones || '-'} />
+                    </div>
+                  </div>
+
+                  {/* Kit de ropa de cama */}
+                  {o.kit && o.kit.length > 0 && (
+                    <div style={{ background: '#faf5ff', borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#7c3aed', marginBottom: 8 }}>Kit de ropa de cama</div>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                        <thead><tr style={{ background: '#f3e8ff' }}>
+                          <th style={{ ...thS, color: '#7c3aed' }}>Pieza</th>
+                          <th style={{ ...thS, textAlign: 'center', color: '#7c3aed' }}>Entregadas</th>
+                          <th style={{ ...thS, textAlign: 'center', color: '#7c3aed' }}>Devueltas</th>
+                        </tr></thead>
+                        <tbody>
+                          {o.kit.map(k => (
+                            <tr key={k.KitId} style={{ borderBottom: '1px solid #ede9fe' }}>
+                              <td style={tdS}>{k.Pieza}</td>
+                              <td style={{ ...tdS, textAlign: 'center' }}>{k.CantidadEntregada}</td>
+                              <td style={{ ...tdS, textAlign: 'center', color: k.CantidadDevuelta != null ? (k.CantidadDevuelta < k.CantidadEntregada ? '#dc2626' : '#16a34a') : C.g400 }}>
+                                {k.CantidadDevuelta != null ? k.CantidadDevuelta : '-'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Inspección de salida */}
+                  {!o.Activo && (
+                    <div style={{ background: '#fff7ed', borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#c2410c', marginBottom: 8 }}>Inspección de salida</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 8 }}>
+                        <InfoItem label="Cama" value={o.InspeccionCama || '-'} />
+                        <InfoItem label="Muebles" value={o.InspeccionMuebles || '-'} />
+                        <InfoItem label="Infraestructura" value={o.InspeccionInfraestructura || '-'} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                        <InfoItem label="Sin pertenencias" value={o.SinPertenencias ? 'Sí' : 'No'} />
+                        <InfoItem label="Limpieza finalizada" value={o.LimpiezaFinalizada ? 'Sí' : 'No'} />
+                        <InfoItem label="Observaciones salida" value={o.ObservacionesSalida || '-'} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Firmas */}
+                  {(o.FirmaCheckin || o.FirmaCheckout) && (
+                    <div style={{ background: C.g50, borderRadius: 10, padding: 14, marginBottom: 16 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: C.g700, marginBottom: 8 }}>Firmas</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: o.FirmaCheckin && o.FirmaCheckout ? '1fr 1fr' : '1fr', gap: 12 }}>
+                        {o.FirmaCheckin && (
+                          <div>
+                            <div style={{ fontSize: 10, color: C.g400, textTransform: 'uppercase', marginBottom: 4 }}>Check-in</div>
+                            <img src={o.FirmaCheckin} alt="Firma check-in" style={{ width: '100%', maxHeight: 100, objectFit: 'contain', border: `1px solid ${C.g200}`, borderRadius: 6, background: '#fff' }} />
+                          </div>
+                        )}
+                        {o.FirmaCheckout && (
+                          <div>
+                            <div style={{ fontSize: 10, color: C.g400, textTransform: 'uppercase', marginBottom: 4 }}>Check-out</div>
+                            <img src={o.FirmaCheckout} alt="Firma check-out" style={{ width: '100%', maxHeight: 100, objectFit: 'contain', border: `1px solid ${C.g200}`, borderRadius: 6, background: '#fff' }} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
 
             {/* Info personal */}
             {detalleCargando && <div style={{ padding: 16, textAlign: 'center', color: C.g400, fontSize: 13 }}>Cargando información...</div>}

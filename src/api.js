@@ -900,4 +900,5 @@ export function updatePlanEstancia(id, data) { return fetchJson(`dormitorios/pla
 export function deletePlanEstancia(id) { return fetchJson(`dormitorios/planes-estancia/${id}`, { method: 'DELETE', headers: authHeaders() }) }
 export function getCronogramaDormitorios(fecha) { const params = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/cronograma${params}`, { headers: authHeaders() }) }
 export function getKitRopaCama(ocupanteId) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { headers: authHeaders() }) }
+export function getDetalleOcupante(ocupanteId) { return fetchJson(`dormitorios/ocupante/${ocupanteId}/detalle`, { headers: authHeaders() }) }
 export function updateKitRopaCama(ocupanteId, items, firmaCheckin) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ items, firmaCheckin }) }) }
