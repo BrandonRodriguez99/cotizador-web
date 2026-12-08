@@ -401,10 +401,13 @@ export default function Dormitorios() {
     setLimpHistLoading(true)
     try {
       const f = filtros || limpHistFiltros
+      console.log('🔍 Historial filtros:', f)
       const data = await getLimpiezaHistorial(f)
+      console.log('📊 Historial data:', data)
       setLimpHistorial(data || { tareas: [], resumen: { Total: 0 }, porPersona: [], porHabitacion: [] })
     } catch (e) {
       console.error('Error historial limpieza:', e)
+      alert('Error historial: ' + e.message)
       setLimpHistorial({ tareas: [], resumen: { Total: 0, Completadas: 0, Pendientes: 0, EnProgreso: 0 }, porPersona: [], porHabitacion: [] })
     }
     setLimpHistLoading(false)
