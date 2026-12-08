@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante, getLimpiezaPersonal, createLimpiezaPersonal, updateLimpiezaPersonal, deleteLimpiezaPersonal, getLimpiezaConfig, updateLimpiezaConfig, getLimpiezaTareas, generarLimpiezaTareas, updateLimpiezaTarea, deleteLimpiezaTarea, getLimpiezaResumen } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -193,6 +193,20 @@ export default function Dormitorios() {
     SinPertenencias: true, LimpiezaFinalizada: true, ObservacionesSalida: ''
   })
 
+  // Limpieza
+  const [limpTareas, setLimpTareas] = useState([])
+  const [limpPersonal, setLimpPersonal] = useState([])
+  const [limpConfig, setLimpConfig] = useState({ FrecuenciaDiaria: 1, DiaProfunda: 6, AutoAsignar: true })
+  const [limpResumen, setLimpResumen] = useState(null)
+  const [limpSemana, setLimpSemana] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1); return d.toISOString().substring(0,10)
+  })
+  const [limpPlanta, setLimpPlanta] = useState('')
+  const [limpLoading, setLimpLoading] = useState(false)
+  const [limpShowConfig, setLimpShowConfig] = useState(false)
+  const [limpEditTarea, setLimpEditTarea] = useState(null)
+  const [limpNuevoPersonal, setLimpNuevoPersonal] = useState({ Nombre: '', Turno: 'Matutino' })
+
   const load = useCallback(async () => {
     try {
       const data = await getDormitorios()
@@ -355,10 +369,28 @@ export default function Dormitorios() {
     setHistLoading(false)
   }
 
+  const cargarLimpieza = async () => {
+    setLimpLoading(true)
+    try {
+      const [tareas, personal, config, resumen] = await Promise.all([
+        getLimpiezaTareas(limpSemana),
+        getLimpiezaPersonal(),
+        getLimpiezaConfig(),
+        getLimpiezaResumen(limpSemana)
+      ])
+      setLimpTareas(tareas)
+      setLimpPersonal(personal)
+      setLimpConfig(config)
+      setLimpResumen(resumen)
+    } catch (e) { console.error(e) }
+    setLimpLoading(false)
+  }
+
   useEffect(() => {
     if (vistaActiva === 'historial') cargarHistorialGlobal()
     if (vistaActiva === 'dashboard') cargarDashboard()
     if (vistaActiva === 'cronograma') cargarCronograma()
+    if (vistaActiva === 'limpieza') cargarLimpieza()
   }, [vistaActiva])
 
   const cargarDashboard = async (dias) => {
@@ -500,6 +532,7 @@ export default function Dormitorios() {
         {[
           { id: 'plano', label: 'Plano de Habitaciones' },
           { id: 'cronograma', label: 'Cronograma' },
+          { id: 'limpieza', label: 'Limpieza' },
           { id: 'historial', label: 'Historial de Ocupación' },
           { id: 'dashboard', label: 'Dashboard' },
         ].map(t => (
@@ -1045,6 +1078,289 @@ export default function Dormitorios() {
                     <span style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>{o.FechaFinEstancia ? new Date(o.FechaFinEstancia).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )
+      })()}
+
+      {/* ==================== VISTA LIMPIEZA ==================== */}
+      {vistaActiva === 'limpieza' && (() => {
+        const diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+        const lunes = new Date(limpSemana + 'T12:00:00')
+        const fechasSemana = diasSemana.map((_, i) => {
+          const d = new Date(lunes); d.setDate(lunes.getDate() + i); return d.toISOString().substring(0, 10)
+        })
+
+        const tareasFiltradas = limpPlanta
+          ? limpTareas.filter(t => t.Planta === limpPlanta)
+          : limpTareas
+
+        const habitaciones = [...new Set(tareasFiltradas.map(t => t.Codigo))].sort()
+
+        const estadoColor = { Pendiente: '#f59e0b', 'En progreso': '#3b82f6', Completada: '#16a34a' }
+        const tipoIcon = { Diaria: '🧹', Profunda: '🧽', Salida: '🚪' }
+        const prioBg = { Normal: '#f3f4f6', Alta: '#fef3c7', Urgente: '#fee2e2' }
+        const diasNombre = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+
+        return (
+          <div>
+            {/* Header con controles */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button onClick={() => { const d = new Date(limpSemana + 'T12:00:00'); d.setDate(d.getDate() - 7); setLimpSemana(d.toISOString().substring(0,10)); setTimeout(cargarLimpieza, 50) }}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', cursor: 'pointer', fontSize: 18 }}>←</button>
+                <span style={{ fontWeight: 600, fontSize: 14 }}>
+                  {fechasSemana[0].substring(5)} — {fechasSemana[6].substring(5)}
+                </span>
+                <button onClick={() => { const d = new Date(limpSemana + 'T12:00:00'); d.setDate(d.getDate() + 7); setLimpSemana(d.toISOString().substring(0,10)); setTimeout(cargarLimpieza, 50) }}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', cursor: 'pointer', fontSize: 18 }}>→</button>
+                <select value={limpPlanta} onChange={e => setLimpPlanta(e.target.value)}
+                  style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                  <option value="">Todas las plantas</option>
+                  <option value="Baja">Planta Baja</option>
+                  <option value="Alta">Planta Alta</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => setLimpShowConfig(!limpShowConfig)}
+                  style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                  Configuración
+                </button>
+                <button onClick={async () => {
+                  if (!confirm('¿Generar tareas de limpieza para esta semana? Se reemplazarán las pendientes.')) return
+                  await generarLimpiezaTareas(limpSemana)
+                  cargarLimpieza()
+                }}
+                  style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#16a34a', color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                  Generar semana
+                </button>
+              </div>
+            </div>
+
+            {/* Resumen del día */}
+            {limpResumen && limpResumen.resumen && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, marginBottom: 16 }}>
+                {[
+                  { label: 'Total', value: limpResumen.resumen.Total || 0, bg: '#eff6ff', color: '#2563eb' },
+                  { label: 'Pendientes', value: limpResumen.resumen.Pendientes || 0, bg: '#fffbeb', color: '#d97706' },
+                  { label: 'En progreso', value: limpResumen.resumen.EnProgreso || 0, bg: '#eff6ff', color: '#2563eb' },
+                  { label: 'Completadas', value: limpResumen.resumen.Completadas || 0, bg: '#f0fdf4', color: '#16a34a' },
+                ].map(s => (
+                  <div key={s.label} style={{ background: s.bg, borderRadius: 10, padding: 14, textAlign: 'center' }}>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: s.color }}>{s.value}</div>
+                    <div style={{ fontSize: 11, color: s.color, opacity: 0.8 }}>{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Carga por persona */}
+            {limpResumen && limpResumen.cargaPersonal && limpResumen.cargaPersonal.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+                {limpResumen.cargaPersonal.map(p => (
+                  <div key={p.PersonalId} style={{ background: '#fff', border: `1px solid ${C.g200}`, borderRadius: 8, padding: '8px 14px', fontSize: 12 }}>
+                    <span style={{ fontWeight: 600 }}>{p.Nombre}</span>
+                    <span style={{ color: C.g400, marginLeft: 6 }}>{p.Turno}</span>
+                    <span style={{ marginLeft: 8, color: '#16a34a', fontWeight: 600 }}>{p.Completadas}/{p.TotalTareas}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Panel de configuración */}
+            {limpShowConfig && (
+              <div style={{ background: '#fff', border: `1px solid ${C.g200}`, borderRadius: 12, padding: 20, marginBottom: 16 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: C.navy, marginBottom: 14 }}>Configuración de limpieza</div>
+
+                {/* Config general */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Frecuencia diaria (cada N días)</label>
+                    <input type="number" min="1" max="7" value={limpConfig.FrecuenciaDiaria}
+                      onChange={e => setLimpConfig(p => ({ ...p, FrecuenciaDiaria: parseInt(e.target.value) || 1 }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Día limpieza profunda</label>
+                    <select value={limpConfig.DiaProfunda} onChange={e => setLimpConfig(p => ({ ...p, DiaProfunda: parseInt(e.target.value) }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      {diasNombre.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 18 }}>
+                    <input type="checkbox" checked={limpConfig.AutoAsignar} onChange={e => setLimpConfig(p => ({ ...p, AutoAsignar: e.target.checked }))} />
+                    <label style={{ fontSize: 12 }}>Auto-asignar personal</label>
+                  </div>
+                </div>
+                <button onClick={async () => { await updateLimpiezaConfig(limpConfig); alert('Configuración guardada') }}
+                  style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: C.navy, color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600, marginBottom: 16 }}>
+                  Guardar configuración
+                </button>
+
+                {/* Personal */}
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.navy, marginBottom: 10, borderTop: `1px solid ${C.g200}`, paddingTop: 14 }}>Personal de limpieza</div>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                  <input placeholder="Nombre" value={limpNuevoPersonal.Nombre} onChange={e => setLimpNuevoPersonal(p => ({ ...p, Nombre: e.target.value }))}
+                    style={{ flex: 1, padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }} />
+                  <select value={limpNuevoPersonal.Turno} onChange={e => setLimpNuevoPersonal(p => ({ ...p, Turno: e.target.value }))}
+                    style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                    <option value="Matutino">Matutino</option>
+                    <option value="Vespertino">Vespertino</option>
+                  </select>
+                  <button onClick={async () => {
+                    if (!limpNuevoPersonal.Nombre.trim()) return
+                    await createLimpiezaPersonal(limpNuevoPersonal)
+                    setLimpNuevoPersonal({ Nombre: '', Turno: 'Matutino' })
+                    const p = await getLimpiezaPersonal(); setLimpPersonal(p)
+                  }}
+                    style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#16a34a', color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                    Agregar
+                  </button>
+                </div>
+                {limpPersonal.map(p => (
+                  <div key={p.PersonalId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: `1px solid ${C.g100}` }}>
+                    <span style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>{p.Nombre}</span>
+                    <span style={{ fontSize: 11, color: C.g500, background: C.g100, padding: '2px 8px', borderRadius: 4 }}>{p.Turno}</span>
+                    <span style={{ fontSize: 11, color: p.Activo ? '#16a34a' : '#dc2626', fontWeight: 600 }}>{p.Activo ? 'Activo' : 'Inactivo'}</span>
+                    <button onClick={async () => {
+                      await updateLimpiezaPersonal(p.PersonalId, { ...p, Activo: !p.Activo })
+                      const up = await getLimpiezaPersonal(); setLimpPersonal(up)
+                    }}
+                      style={{ padding: '4px 10px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 11, cursor: 'pointer' }}>
+                      {p.Activo ? 'Desactivar' : 'Activar'}
+                    </button>
+                    <button onClick={async () => {
+                      if (!confirm(`¿Eliminar a ${p.Nombre}?`)) return
+                      await deleteLimpiezaPersonal(p.PersonalId)
+                      const up = await getLimpiezaPersonal(); setLimpPersonal(up)
+                    }}
+                      style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: '#fee2e2', color: '#dc2626', fontSize: 11, cursor: 'pointer' }}>
+                      Eliminar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Tabla calendario semanal */}
+            {limpLoading ? (
+              <div style={{ padding: 40, textAlign: 'center', color: C.g400 }}>Cargando programa de limpieza...</div>
+            ) : limpTareas.length === 0 ? (
+              <div style={{ padding: 40, textAlign: 'center' }}>
+                <div style={{ color: C.g400, marginBottom: 12, fontSize: 14 }}>No hay tareas programadas esta semana</div>
+                <div style={{ color: C.g400, fontSize: 12 }}>Presiona "Generar semana" para crear el programa automáticamente</div>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ background: C.g50 }}>
+                      <th style={{ ...thS, position: 'sticky', left: 0, background: C.g50, zIndex: 2, minWidth: 90 }}>Habitación</th>
+                      {fechasSemana.map((f, i) => (
+                        <th key={f} style={{ ...thS, textAlign: 'center', minWidth: 120 }}>
+                          {diasSemana[i]} {f.substring(8)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {habitaciones.map(hab => (
+                      <tr key={hab} style={{ borderBottom: `1px solid ${C.g200}` }}>
+                        <td style={{ ...tdS, fontWeight: 600, position: 'sticky', left: 0, background: '#fff', zIndex: 1 }}>{hab}</td>
+                        {fechasSemana.map(f => {
+                          const tareasDelDia = tareasFiltradas.filter(t => t.Codigo === hab && t.FechaProgramada && t.FechaProgramada.substring(0, 10) === f)
+                          return (
+                            <td key={f} style={{ ...tdS, textAlign: 'center', padding: 4 }}>
+                              {tareasDelDia.map(t => (
+                                <div key={t.TareaId} onClick={() => setLimpEditTarea(t)}
+                                  style={{ background: prioBg[t.Prioridad] || C.g50, borderLeft: `3px solid ${estadoColor[t.Estado] || C.g400}`,
+                                    borderRadius: 6, padding: '4px 6px', marginBottom: 2, cursor: 'pointer', textAlign: 'left', fontSize: 11 }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>{tipoIcon[t.Tipo] || ''} {t.Tipo}</span>
+                                    <span style={{ fontSize: 9, background: estadoColor[t.Estado], color: '#fff', padding: '1px 5px', borderRadius: 4 }}>
+                                      {t.Estado === 'Completada' ? '✓' : t.Estado === 'En progreso' ? '⏳' : '○'}
+                                    </span>
+                                  </div>
+                                  {t.PersonalNombre && <div style={{ fontSize: 10, color: C.g500, marginTop: 2 }}>{t.PersonalNombre}</div>}
+                                </div>
+                              ))}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Modal editar tarea */}
+            {limpEditTarea && (
+              <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000 }}
+                onClick={() => setLimpEditTarea(null)}>
+                <div style={{ background: '#fff', borderRadius: 16, padding: 24, width: 420, maxHeight: '80vh', overflowY: 'auto' }}
+                  onClick={e => e.stopPropagation()}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: C.navy }}>
+                      {tipoIcon[limpEditTarea.Tipo]} {limpEditTarea.Tipo} — {limpEditTarea.Codigo}
+                    </div>
+                    <button onClick={() => setLimpEditTarea(null)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: C.g400 }}>×</button>
+                  </div>
+
+                  <div style={{ fontSize: 12, color: C.g500, marginBottom: 16 }}>
+                    {limpEditTarea.FechaProgramada && fmtFecha(limpEditTarea.FechaProgramada)}
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Estado</label>
+                    <select value={limpEditTarea.Estado} onChange={e => setLimpEditTarea(p => ({ ...p, Estado: e.target.value }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <option>Pendiente</option><option>En progreso</option><option>Completada</option>
+                    </select>
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Asignado a</label>
+                    <select value={limpEditTarea.PersonalAsignadoId || ''} onChange={e => setLimpEditTarea(p => ({ ...p, PersonalAsignadoId: e.target.value ? parseInt(e.target.value) : null }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <option value="">Sin asignar</option>
+                      {limpPersonal.filter(p => p.Activo).map(p => <option key={p.PersonalId} value={p.PersonalId}>{p.Nombre} ({p.Turno})</option>)}
+                    </select>
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Prioridad</label>
+                    <select value={limpEditTarea.Prioridad} onChange={e => setLimpEditTarea(p => ({ ...p, Prioridad: e.target.value }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <option>Normal</option><option>Alta</option><option>Urgente</option>
+                    </select>
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Observaciones</label>
+                    <textarea value={limpEditTarea.Observaciones || ''} onChange={e => setLimpEditTarea(p => ({ ...p, Observaciones: e.target.value }))}
+                      style={{ width: '100%', padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, minHeight: 60, resize: 'vertical' }} />
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <button onClick={async () => {
+                      if (!confirm('¿Eliminar esta tarea?')) return
+                      await deleteLimpiezaTarea(limpEditTarea.TareaId)
+                      setLimpEditTarea(null); cargarLimpieza()
+                    }}
+                      style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#fee2e2', color: '#dc2626', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                      Eliminar
+                    </button>
+                    <button onClick={async () => {
+                      await updateLimpiezaTarea(limpEditTarea.TareaId, limpEditTarea)
+                      setLimpEditTarea(null); cargarLimpieza()
+                    }}
+                      style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: C.navy, color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
+                      Guardar
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>

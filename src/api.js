@@ -902,3 +902,16 @@ export function getCronogramaDormitorios(fecha) { const params = fecha ? `?fecha
 export function getKitRopaCama(ocupanteId) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { headers: authHeaders() }) }
 export function getDetalleOcupante(ocupanteId) { return fetchJson(`dormitorios/ocupante/${ocupanteId}/detalle`, { headers: authHeaders() }) }
 export function updateKitRopaCama(ocupanteId, items, firmaCheckin) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ items, firmaCheckin }) }) }
+
+// Limpieza dormitorios
+export function getLimpiezaPersonal() { return fetchJson('dormitorios/limpieza/personal', { headers: authHeaders() }) }
+export function createLimpiezaPersonal(data) { return fetchJson('dormitorios/limpieza/personal', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function updateLimpiezaPersonal(id, data) { return fetchJson(`dormitorios/limpieza/personal/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function deleteLimpiezaPersonal(id) { return fetchJson(`dormitorios/limpieza/personal/${id}`, { method: 'DELETE', headers: authHeaders() }) }
+export function getLimpiezaConfig() { return fetchJson('dormitorios/limpieza/config', { headers: authHeaders() }) }
+export function updateLimpiezaConfig(data) { return fetchJson('dormitorios/limpieza/config', { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function getLimpiezaTareas(fecha) { const p = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/limpieza/tareas${p}`, { headers: authHeaders() }) }
+export function generarLimpiezaTareas(fecha) { return fetchJson('dormitorios/limpieza/generar', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha }) }) }
+export function updateLimpiezaTarea(id, data) { return fetchJson(`dormitorios/limpieza/tareas/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
+export function deleteLimpiezaTarea(id) { return fetchJson(`dormitorios/limpieza/tareas/${id}`, { method: 'DELETE', headers: authHeaders() }) }
+export function getLimpiezaResumen(fecha) { const p = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/limpieza/resumen${p}`, { headers: authHeaders() }) }
