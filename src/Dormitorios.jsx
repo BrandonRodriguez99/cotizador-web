@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante, getLimpiezaUsuariosDisponibles, getLimpiezaPersonal, createLimpiezaPersonal, updateLimpiezaPersonal, deleteLimpiezaPersonal, getLimpiezaConfig, updateLimpiezaConfig, getLimpiezaTareas, generarLimpiezaTareas, updateLimpiezaTarea, deleteLimpiezaTarea, getLimpiezaResumen } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante, getLimpiezaUsuariosDisponibles, getLimpiezaPersonal, createLimpiezaPersonal, updateLimpiezaPersonal, deleteLimpiezaPersonal, getLimpiezaConfig, updateLimpiezaConfig, getLimpiezaTareas, generarLimpiezaTareas, updateLimpiezaTarea, deleteLimpiezaTarea, getLimpiezaResumen, getLimpiezaHistorial } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -207,6 +207,14 @@ export default function Dormitorios() {
   const [limpEditTarea, setLimpEditTarea] = useState(null)
   const [limpNuevoPersonal, setLimpNuevoPersonal] = useState({ Nombre: '', Turno: 'Matutino', UsuarioId: '' })
   const [limpUsuariosDisp, setLimpUsuariosDisp] = useState([])
+  const [limpSubTab, setLimpSubTab] = useState('programacion')
+  const [limpHistorial, setLimpHistorial] = useState(null)
+  const [limpHistLoading, setLimpHistLoading] = useState(false)
+  const [limpHistFiltros, setLimpHistFiltros] = useState({
+    fechaDesde: new Date(Date.now() - 30*86400000).toISOString().substring(0,10),
+    fechaHasta: new Date().toISOString().substring(0,10),
+    planta: '', personalId: ''
+  })
 
   const load = useCallback(async () => {
     try {
@@ -387,6 +395,16 @@ export default function Dormitorios() {
       setLimpUsuariosDisp(usuarios)
     } catch (e) { console.error(e) }
     setLimpLoading(false)
+  }
+
+  const cargarLimpiezaHistorial = async (filtros) => {
+    setLimpHistLoading(true)
+    try {
+      const f = filtros || limpHistFiltros
+      const data = await getLimpiezaHistorial(f)
+      setLimpHistorial(data)
+    } catch (e) { console.error(e) }
+    setLimpHistLoading(false)
   }
 
   useEffect(() => {
@@ -1108,6 +1126,19 @@ export default function Dormitorios() {
 
         return (
           <div>
+            {/* Sub-tabs Programación / Historial */}
+            <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: `2px solid ${C.g200}` }}>
+              {[{ id: 'programacion', label: 'Programación' }, { id: 'historial', label: 'Historial de cumplimiento' }].map(t => (
+                <button key={t.id} onClick={() => { setLimpSubTab(t.id); if (t.id === 'historial' && !limpHistorial) cargarLimpiezaHistorial() }}
+                  style={{ padding: '8px 20px', border: 'none', borderBottom: limpSubTab === t.id ? `3px solid ${C.navy}` : '3px solid transparent',
+                    background: 'none', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+                    color: limpSubTab === t.id ? C.navy : C.g400, marginBottom: -2 }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {limpSubTab === 'programacion' && (<>
             {/* Header con controles */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1381,6 +1412,179 @@ export default function Dormitorios() {
                     </button>
                   </div>
                 </div>
+              </div>
+            )}
+            </>)}
+
+            {/* ========== HISTORIAL DE CUMPLIMIENTO ========== */}
+            {limpSubTab === 'historial' && (
+              <div>
+                {/* Filtros */}
+                <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Desde</label>
+                    <input type="date" value={limpHistFiltros.fechaDesde} onChange={e => setLimpHistFiltros(p => ({ ...p, fechaDesde: e.target.value }))}
+                      style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Hasta</label>
+                    <input type="date" value={limpHistFiltros.fechaHasta} onChange={e => setLimpHistFiltros(p => ({ ...p, fechaHasta: e.target.value }))}
+                      style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Planta</label>
+                    <select value={limpHistFiltros.planta} onChange={e => setLimpHistFiltros(p => ({ ...p, planta: e.target.value }))}
+                      style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <option value="">Todas</option>
+                      <option value="Baja">Baja</option>
+                      <option value="Alta">Alta</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: C.g500, display: 'block', marginBottom: 4 }}>Personal</label>
+                    <select value={limpHistFiltros.personalId} onChange={e => setLimpHistFiltros(p => ({ ...p, personalId: e.target.value }))}
+                      style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
+                      <option value="">Todos</option>
+                      {limpPersonal.map(p => <option key={p.PersonalId} value={p.PersonalId}>{p.Nombre}</option>)}
+                    </select>
+                  </div>
+                  <button onClick={() => cargarLimpiezaHistorial()}
+                    style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: C.navy, color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600, height: 36 }}>
+                    Buscar
+                  </button>
+                </div>
+
+                {limpHistLoading ? (
+                  <div style={{ padding: 40, textAlign: 'center', color: C.g400 }}>Cargando historial...</div>
+                ) : !limpHistorial ? (
+                  <div style={{ padding: 40, textAlign: 'center', color: C.g400 }}>Selecciona un rango de fechas y presiona Buscar</div>
+                ) : (() => {
+                  const r = limpHistorial.resumen || {}
+                  const pct = r.Total ? Math.round((r.Completadas / r.Total) * 100) : 0
+                  const pctColor = pct >= 80 ? '#16a34a' : pct >= 50 ? '#d97706' : '#dc2626'
+
+                  return (
+                    <>
+                      {/* Resumen general */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: 20 }}>
+                        <div style={{ background: pct >= 80 ? '#f0fdf4' : pct >= 50 ? '#fffbeb' : '#fef2f2', borderRadius: 10, padding: 16, textAlign: 'center' }}>
+                          <div style={{ fontSize: 32, fontWeight: 700, color: pctColor }}>{pct}%</div>
+                          <div style={{ fontSize: 11, color: pctColor }}>Cumplimiento</div>
+                        </div>
+                        <div style={{ background: '#eff6ff', borderRadius: 10, padding: 16, textAlign: 'center' }}>
+                          <div style={{ fontSize: 24, fontWeight: 700, color: '#2563eb' }}>{r.Total || 0}</div>
+                          <div style={{ fontSize: 11, color: '#2563eb' }}>Total tareas</div>
+                        </div>
+                        <div style={{ background: '#f0fdf4', borderRadius: 10, padding: 16, textAlign: 'center' }}>
+                          <div style={{ fontSize: 24, fontWeight: 700, color: '#16a34a' }}>{r.Completadas || 0}</div>
+                          <div style={{ fontSize: 11, color: '#16a34a' }}>Completadas</div>
+                        </div>
+                        <div style={{ background: '#fffbeb', borderRadius: 10, padding: 16, textAlign: 'center' }}>
+                          <div style={{ fontSize: 24, fontWeight: 700, color: '#d97706' }}>{r.Pendientes || 0}</div>
+                          <div style={{ fontSize: 11, color: '#d97706' }}>Pendientes</div>
+                        </div>
+                      </div>
+
+                      {/* Cumplimiento por persona */}
+                      {limpHistorial.porPersona && limpHistorial.porPersona.length > 0 && (
+                        <div style={{ marginBottom: 20 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: C.navy, marginBottom: 10 }}>Cumplimiento por persona</div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 10 }}>
+                            {limpHistorial.porPersona.map(p => {
+                              const pp = p.Total ? Math.round((p.Completadas / p.Total) * 100) : 0
+                              const pc = pp >= 80 ? '#16a34a' : pp >= 50 ? '#d97706' : '#dc2626'
+                              return (
+                                <div key={p.PersonalId} style={{ background: '#fff', border: `1px solid ${C.g200}`, borderRadius: 10, padding: 14 }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                    <span style={{ fontWeight: 600, fontSize: 13 }}>{p.Nombre}</span>
+                                    <span style={{ fontWeight: 700, fontSize: 16, color: pc }}>{pp}%</span>
+                                  </div>
+                                  <div style={{ background: C.g100, borderRadius: 4, height: 8, overflow: 'hidden' }}>
+                                    <div style={{ width: `${pp}%`, height: '100%', background: pc, borderRadius: 4, transition: 'width 0.3s' }} />
+                                  </div>
+                                  <div style={{ fontSize: 11, color: C.g500, marginTop: 4 }}>{p.Completadas}/{p.Total} tareas</div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Cumplimiento por habitación */}
+                      {limpHistorial.porHabitacion && limpHistorial.porHabitacion.length > 0 && (
+                        <div style={{ marginBottom: 20 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: C.navy, marginBottom: 10 }}>Cumplimiento por habitación</div>
+                          <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                              <thead><tr style={{ background: C.g50 }}>
+                                <th style={thS}>Habitación</th>
+                                <th style={thS}>Planta</th>
+                                <th style={{ ...thS, textAlign: 'center' }}>Total</th>
+                                <th style={{ ...thS, textAlign: 'center' }}>Completadas</th>
+                                <th style={{ ...thS, textAlign: 'center' }}>Cumplimiento</th>
+                              </tr></thead>
+                              <tbody>
+                                {limpHistorial.porHabitacion.map(h => {
+                                  const hp = h.Total ? Math.round((h.Completadas / h.Total) * 100) : 0
+                                  const hc = hp >= 80 ? '#16a34a' : hp >= 50 ? '#d97706' : '#dc2626'
+                                  return (
+                                    <tr key={h.Codigo} style={{ borderBottom: `1px solid ${C.g200}` }}>
+                                      <td style={{ ...tdS, fontWeight: 600 }}>{h.Codigo}</td>
+                                      <td style={tdS}>{h.Planta}</td>
+                                      <td style={{ ...tdS, textAlign: 'center' }}>{h.Total}</td>
+                                      <td style={{ ...tdS, textAlign: 'center' }}>{h.Completadas}</td>
+                                      <td style={{ ...tdS, textAlign: 'center' }}>
+                                        <span style={{ fontWeight: 700, color: hc }}>{hp}%</span>
+                                      </td>
+                                    </tr>
+                                  )
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Detalle de tareas */}
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: C.navy, marginBottom: 10 }}>Detalle de tareas ({limpHistorial.tareas?.length || 0})</div>
+                        <div style={{ overflowX: 'auto', maxHeight: 400, overflowY: 'auto' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                            <thead><tr style={{ background: C.g50, position: 'sticky', top: 0 }}>
+                              <th style={thS}>Fecha</th>
+                              <th style={thS}>Habitación</th>
+                              <th style={thS}>Tipo</th>
+                              <th style={thS}>Asignado</th>
+                              <th style={thS}>Estado</th>
+                              <th style={thS}>Prioridad</th>
+                              <th style={thS}>Observaciones</th>
+                            </tr></thead>
+                            <tbody>
+                              {(limpHistorial.tareas || []).map(t => {
+                                const ec = { Completada: '#16a34a', 'En progreso': '#3b82f6', Pendiente: '#d97706' }
+                                return (
+                                  <tr key={t.TareaId} style={{ borderBottom: `1px solid ${C.g100}` }}>
+                                    <td style={tdS}>{t.FechaProgramada ? t.FechaProgramada.substring(0, 10) : '-'}</td>
+                                    <td style={{ ...tdS, fontWeight: 600 }}>{t.Codigo}</td>
+                                    <td style={tdS}>{t.Tipo}</td>
+                                    <td style={tdS}>{t.PersonalNombre || '-'}</td>
+                                    <td style={tdS}>
+                                      <span style={{ background: ec[t.Estado] || C.g400, color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600 }}>
+                                        {t.Estado}
+                                      </span>
+                                    </td>
+                                    <td style={tdS}>{t.Prioridad}</td>
+                                    <td style={{ ...tdS, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.Observaciones || '-'}</td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </>
+                  )
+                })()}
               </div>
             )}
           </div>

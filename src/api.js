@@ -916,3 +916,4 @@ export function generarLimpiezaTareas(fecha) { return fetchJson('dormitorios/lim
 export function updateLimpiezaTarea(id, data) { return fetchJson(`dormitorios/limpieza/tareas/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
 export function deleteLimpiezaTarea(id) { return fetchJson(`dormitorios/limpieza/tareas/${id}`, { method: 'DELETE', headers: authHeaders() }) }
 export function getLimpiezaResumen(fecha) { const p = fecha ? `?fecha=${fecha}` : ''; return fetchJson(`dormitorios/limpieza/resumen${p}`, { headers: authHeaders() }) }
+export function getLimpiezaHistorial(filtros = {}) { const p = new URLSearchParams(); Object.entries(filtros).forEach(([k, v]) => { if (v) p.set(k, v) }); return fetchJson(`dormitorios/limpieza/historial?${p}`, { headers: authHeaders() }) }
