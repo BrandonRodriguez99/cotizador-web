@@ -904,6 +904,7 @@ export function getDetalleOcupante(ocupanteId) { return fetchJson(`dormitorios/o
 export function updateKitRopaCama(ocupanteId, items, firmaCheckin) { return fetchJson(`dormitorios/kit/${ocupanteId}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ items, firmaCheckin }) }) }
 
 // Limpieza dormitorios
+export function getLimpiezaUsuariosDisponibles() { return fetchJson('dormitorios/limpieza/usuarios-disponibles', { headers: authHeaders() }) }
 export function getLimpiezaPersonal() { return fetchJson('dormitorios/limpieza/personal', { headers: authHeaders() }) }
 export function createLimpiezaPersonal(data) { return fetchJson('dormitorios/limpieza/personal', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }
 export function updateLimpiezaPersonal(id, data) { return fetchJson(`dormitorios/limpieza/personal/${id}`, { method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) }

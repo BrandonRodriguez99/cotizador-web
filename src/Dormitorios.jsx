@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante, getLimpiezaPersonal, createLimpiezaPersonal, updateLimpiezaPersonal, deleteLimpiezaPersonal, getLimpiezaConfig, updateLimpiezaConfig, getLimpiezaTareas, generarLimpiezaTareas, updateLimpiezaTarea, deleteLimpiezaTarea, getLimpiezaResumen } from './api'
+import { getDormitorios, updateDormitorio, seedDormitorios, checkinDormitorio, checkoutDormitorio, getHistorialDormitorio, buscarAlumnosDormitorio, getGeneracionesDormitorio, buscarOperadoresDormitorio, getHistorialGlobalDormitorios, getEmpresasOperadores, getDetalleAlumno, getDetalleOperador, getEstadisticasDormitorios, getPlanosDormitorios, savePlanoDormitorio, deletePlanoDormitorio, savePosicionesDormitorios, getPlanesEstancia, createPlanEstancia, updatePlanEstancia, deletePlanEstancia, getCronogramaDormitorios, getKitRopaCama, updateKitRopaCama, getDetalleOcupante, getLimpiezaUsuariosDisponibles, getLimpiezaPersonal, createLimpiezaPersonal, updateLimpiezaPersonal, deleteLimpiezaPersonal, getLimpiezaConfig, updateLimpiezaConfig, getLimpiezaTareas, generarLimpiezaTareas, updateLimpiezaTarea, deleteLimpiezaTarea, getLimpiezaResumen } from './api'
 
 const C = {
   disponible: '#2d9b4e', ocupada: '#0B2341', mantenimiento: '#b91c1c',
@@ -205,7 +205,8 @@ export default function Dormitorios() {
   const [limpLoading, setLimpLoading] = useState(false)
   const [limpShowConfig, setLimpShowConfig] = useState(false)
   const [limpEditTarea, setLimpEditTarea] = useState(null)
-  const [limpNuevoPersonal, setLimpNuevoPersonal] = useState({ Nombre: '', Turno: 'Matutino' })
+  const [limpNuevoPersonal, setLimpNuevoPersonal] = useState({ Nombre: '', Turno: 'Matutino', UsuarioId: '' })
+  const [limpUsuariosDisp, setLimpUsuariosDisp] = useState([])
 
   const load = useCallback(async () => {
     try {
@@ -372,16 +373,18 @@ export default function Dormitorios() {
   const cargarLimpieza = async () => {
     setLimpLoading(true)
     try {
-      const [tareas, personal, config, resumen] = await Promise.all([
+      const [tareas, personal, config, resumen, usuarios] = await Promise.all([
         getLimpiezaTareas(limpSemana),
         getLimpiezaPersonal(),
         getLimpiezaConfig(),
-        getLimpiezaResumen(limpSemana)
+        getLimpiezaResumen(limpSemana),
+        getLimpiezaUsuariosDisponibles().catch(() => [])
       ])
       setLimpTareas(tareas)
       setLimpPersonal(personal)
       setLimpConfig(config)
       setLimpResumen(resumen)
+      setLimpUsuariosDisp(usuarios)
     } catch (e) { console.error(e) }
     setLimpLoading(false)
   }
@@ -1200,9 +1203,24 @@ export default function Dormitorios() {
 
                 {/* Personal */}
                 <div style={{ fontSize: 13, fontWeight: 700, color: C.navy, marginBottom: 10, borderTop: `1px solid ${C.g200}`, paddingTop: 14 }}>Personal de limpieza</div>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                  {limpUsuariosDisp.length > 0 && (
+                    <select value={limpNuevoPersonal.UsuarioId} onChange={e => {
+                      const uid = e.target.value
+                      if (uid) {
+                        const u = limpUsuariosDisp.find(x => x.UsuarioId === parseInt(uid))
+                        setLimpNuevoPersonal(p => ({ ...p, UsuarioId: uid, Nombre: u ? u.Nombre : p.Nombre }))
+                      } else {
+                        setLimpNuevoPersonal(p => ({ ...p, UsuarioId: '' }))
+                      }
+                    }}
+                      style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, minWidth: 180 }}>
+                      <option value="">Vincular usuario (opcional)</option>
+                      {limpUsuariosDisp.map(u => <option key={u.UsuarioId} value={u.UsuarioId}>{u.Nombre}</option>)}
+                    </select>
+                  )}
                   <input placeholder="Nombre" value={limpNuevoPersonal.Nombre} onChange={e => setLimpNuevoPersonal(p => ({ ...p, Nombre: e.target.value }))}
-                    style={{ flex: 1, padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }} />
+                    style={{ flex: 1, padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13, minWidth: 140 }} />
                   <select value={limpNuevoPersonal.Turno} onChange={e => setLimpNuevoPersonal(p => ({ ...p, Turno: e.target.value }))}
                     style={{ padding: 8, borderRadius: 6, border: `1px solid ${C.g200}`, fontSize: 13 }}>
                     <option value="Matutino">Matutino</option>
@@ -1210,9 +1228,10 @@ export default function Dormitorios() {
                   </select>
                   <button onClick={async () => {
                     if (!limpNuevoPersonal.Nombre.trim()) return
-                    await createLimpiezaPersonal(limpNuevoPersonal)
-                    setLimpNuevoPersonal({ Nombre: '', Turno: 'Matutino' })
-                    const p = await getLimpiezaPersonal(); setLimpPersonal(p)
+                    await createLimpiezaPersonal({ ...limpNuevoPersonal, UsuarioId: limpNuevoPersonal.UsuarioId ? parseInt(limpNuevoPersonal.UsuarioId) : null })
+                    setLimpNuevoPersonal({ Nombre: '', Turno: 'Matutino', UsuarioId: '' })
+                    const [p, u] = await Promise.all([getLimpiezaPersonal(), getLimpiezaUsuariosDisponibles().catch(() => [])])
+                    setLimpPersonal(p); setLimpUsuariosDisp(u)
                   }}
                     style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#16a34a', color: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
                     Agregar
@@ -1221,6 +1240,7 @@ export default function Dormitorios() {
                 {limpPersonal.map(p => (
                   <div key={p.PersonalId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: `1px solid ${C.g100}` }}>
                     <span style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>{p.Nombre}</span>
+                    {p.UsuarioId && <span style={{ fontSize: 10, color: '#2563eb', background: '#eff6ff', padding: '2px 6px', borderRadius: 4 }}>Vinculado</span>}
                     <span style={{ fontSize: 11, color: C.g500, background: C.g100, padding: '2px 8px', borderRadius: 4 }}>{p.Turno}</span>
                     <span style={{ fontSize: 11, color: p.Activo ? '#16a34a' : '#dc2626', fontWeight: 600 }}>{p.Activo ? 'Activo' : 'Inactivo'}</span>
                     <button onClick={async () => {
