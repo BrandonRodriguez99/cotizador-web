@@ -952,6 +952,10 @@ export default function Dormitorios() {
                 <button onClick={() => cambiarSemana(1)} style={{ padding: '6px 12px', border: `1px solid ${C.g200}`, borderRadius: 6, background: '#fff', cursor: 'pointer', fontSize: 14 }}>›</button>
               </div>
               <button onClick={irHoy} style={{ padding: '6px 16px', borderRadius: 6, border: `1px solid ${C.navy}`, background: C.navy, color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Hoy</button>
+              <button onClick={cargarCronograma} disabled={cronoLoading}
+                style={{ padding: '6px 16px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: C.navy, opacity: cronoLoading ? 0.6 : 1 }}>
+                ↻ Actualizar
+              </button>
               <button onClick={() => setShowPlanesConfig(!showPlanesConfig)} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 6, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 12, cursor: 'pointer', color: C.g600 }}>⚙ Planes</button>
             </div>
 
@@ -1163,6 +1167,10 @@ export default function Dormitorios() {
                 </select>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={cargarLimpieza} disabled={limpLoading}
+                  style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600, color: C.navy, opacity: limpLoading ? 0.6 : 1 }}>
+                  ↻ Actualizar
+                </button>
                 <button onClick={() => setLimpShowConfig(!limpShowConfig)}
                   style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${C.g200}`, background: '#fff', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>
                   Configuración
@@ -1645,6 +1653,10 @@ export default function Dormitorios() {
               style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: C.navy, color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', height: 36 }}>
               Buscar
             </button>
+            <button onClick={cargarHistorialGlobal} disabled={histLoading}
+              style={{ padding: '8px 16px', borderRadius: 8, border: `1px solid ${C.g200}`, background: '#fff', color: C.navy, fontWeight: 600, fontSize: 13, cursor: 'pointer', height: 36, opacity: histLoading ? 0.6 : 1 }}>
+              ↻ Actualizar
+            </button>
             {histGlobal.length > 0 && (
               <button onClick={exportarExcel}
                 style={{ padding: '8px 20px', borderRadius: 8, border: `1px solid ${C.navy}`, background: '#fff', color: C.navy, fontWeight: 600, fontSize: 13, cursor: 'pointer', height: 36 }}>
@@ -1743,6 +1755,11 @@ export default function Dormitorios() {
                       {d} días
                     </button>
                   ))}
+                  <button onClick={() => cargarDashboard()} disabled={dashLoading}
+                    style={{ padding: '6px 16px', borderRadius: 20, border: `1px solid ${C.g200}`, background: '#fff', color: C.navy,
+                      fontSize: 12, fontWeight: 600, cursor: 'pointer', marginLeft: 8, opacity: dashLoading ? 0.6 : 1 }}>
+                    ↻ Actualizar
+                  </button>
                 </div>
 
                 {/* KPIs principales */}
